@@ -43,15 +43,36 @@ gadget G_14 of Lemma 4.1) violates the bunkbed inequality at p = 1/2.
 ## Proof plan (files)
 
 * Part.v  — partition codes (min-rep), class relations, canonicality,
-  merge/restrict/join correctness vs `connect`.
-* Perc.v  — edge-subset counting: induced partition weights W,
-  boolean gluing lemma (reachability factors through frontier
-  partitions), weighted glue convolution, aggregation/restriction.
-* Gadget.v— fan G_14 chain DP and its correctness: W distribution.
-* Outer.v — 6-hyperedge join DP; single-layer distribution; restriction.
-* Bunkbed.v— two layers + posts; score; equality to Statement counts.
-* Main.v  — sanity facts (82 vertices / 162 edges / simple / connected /
-  T size 3), final theorem, transfer into Statement.
+  merge/restrict/join correctness vs `connect`. **DONE** (incl. scls_pmerge,
+  canon_pmerge, pmerge_c_of_rel; prest/restrict in flight).
+* Perc.v  — boolean clique-replacement (Lemma C' form): summary compression
+  for graphs glued at a shared outer set, plus sconn/reindex toolkit. **DONE**
+  (sunion toolkit, splitR0/peelI1, summ_compress, sub_pathT/connect_*T,
+  Olift/connect_Olift, Summ).
+* Count.v — edge-list splitting and counting: {set 'I_(m1+m2)} ≅ product,
+  adjacency split adj_sel_cat, edge trees + product counts, cast, count_group.
+  **IN FLIGHT** (binary part + cast landed).
+* Sanity.v— fast N-bitmask connectivity checker + all-open src/dst
+  connectivity sanity. **IN FLIGHT.**
+* Gadget.v— fan G_14 I-state (5 types) summary lemma + mass distribution
+  (W14 counts over 2^27) + rel_of_istate. **IN FLIGHT.**
+* Gdata.v — reference tables (xpx0..xpx5, ex_list, rw_list, masses,
+  num_same/num_cross/num_diff) generated from the replicated Python
+  computation, with vm-checked invariants. **DONE.**
+* Outer.v — DP tables (key_of/tadd/wz_add/outer_dp, 6 WZ mixture steps) +
+  vm mirror checks vs Gdata. **IN FLIGHT (port done first).**
+* Bunkbed.v— two layers + posts: 324↔162² bijection, adjacency split,
+  card_pair. **INFRA DONE**; objective chain next.
+* Main.v  — sanity facts, final theorem, transfer into Statement.
+
+## Current status (Dec 7, ~day 3)
+
+- Statement.v: frozen; only `bunkbed_counterexample` Admitted (substituted at end).
+- Part.v / Perc.v / Gdata.v / Bunkbed-infra: complete, 0 Admitted.
+- Reference computation: Rocq DP prototype == Python == paper (N_same/cross/diff).
+- Build order now: Count.v → Gadget.v (summary+mass) → Outer.v (mixture proof
+  vs DP tables vs xpx5) → Bunkbed objective (posts+score+bridges via
+  partition/Count glue) → Main.
 
 ## Status
 
