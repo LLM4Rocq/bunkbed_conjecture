@@ -26,7 +26,13 @@
     each partition's mass by the WZ state of the *last* applied gadget;
     collapsing the 5 components with [Gdata.xwsum5] (i.e. [xsum])
     recomputes the total masses, which are compared against the sorted
-    (key, mass) list of [dp(i+1)] by [xpx{i}_match] below. *)
+    (key, mass) list of [dp(i+1)] by [xpx{i}_match] below.
+
+    The pipeline continues with the restriction of the single-layer
+    distribution to the 5 key vertices {u1,u2,u7,u9,u10} = {0,1,6,8,9}
+    ([restrict_dp], 47 nonzero partitions) and the two-layer bunkbed
+    objective ([score]); also cross-checked against the reference
+    constants of Gdata.v ([restrict_masses], [score_check], [diff_check]). *)
 
 From mathcomp Require Import boot fintype.
 Require Import BinNums NArith PArith.
@@ -234,4 +240,84 @@ Proof. by vm_compute. Qed.
     down the true value (the reference constant [Gdata.key14] is left
     untouched and unused); flagged as a reference-data anomaly. *)
 Lemma key14_check : key_of (iota 0 14) = 5124095576030430%N.
+Proof. by vm_compute. Qed.
+
+(** ** Restriction to the key vertices and the two-layer score *)
+
+(** key vertices {u1,u2,u7,u9,u10} = {0,1,6,8,9} (index 0 = source,
+    1/2/3 = posts, 4 = target): as nats (computation) and ordinals
+    (relational restriction spec) *)
+Definition keys5n : seq nat := [:: 0; 1; 6; 8; 9]%nat.
+
+Definition keys10 : seq 'I_10 := [seq inord k | k <- keys5n].
+
+Lemma size_keys10 : size keys10 = 5.
+Proof. by vm_compute. Qed.
+
+(** specification-level restriction (Part.v).  NOTE: [prest] does not
+    evaluate under [vm_compute] — the finType machinery ([enum 'I_k],
+    [insub]'s [idP] matches) is opaque to the VM, even [map val
+    (enum 'I_10)] fails to reduce — so the table pipeline below uses
+    the nat-level equivalent [prestn keys5n].  Both produce the
+    least-index (min-rep) canonical code of the key-restricted classes:
+    for [restrict5] by [scls_prest]/[connect_rcls], for [prestn] by
+    construction; the checks against [rw_list]/[num_same]/[num_cross]
+    below validate the pipeline end-to-end. *)
+Definition restrict5 (c : seq nat) : seq nat := prest 10 5 keys10 c.
+
+(* TODO(bridge): prestn c keys5n = restrict5 c for canonical c —
+   via Part.canon_eq + canon_prest + scls_prest plus a find-minimality
+   lemma [scls (prestn c ks) i j = scls labs i j]; not needed for the
+   vm mirrors. *)
+
+(** nat lookup (default 0), head-typed for use under N_scope *)
+Definition ithd (c : seq nat) (i : nat) : nat := nth 0%nat c i.
+
+(** least restricted index of i's class in [labs] *)
+Definition pc_min (labs : seq nat) (i : nat) : nat :=
+  find (fun j : nat => ithd labs j == ithd labs i) (iota 0 (size labs)).
+
+(** restriction of a code to nat keys, re-canonicalized (min-rep) *)
+Definition prestn (c keys : seq nat) : seq nat :=
+  let labs := [seq ithd c k | k <- keys] in
+  [seq pc_min labs i | i <- iota 0 (size keys)].
+
+(** restricted table: mass of outer partitions per restricted code *)
+Definition restrict_dp : table :=
+  tfold (fun acc p w => tadd acc (prestn p keys5n) w) outer_dp PTree.Leaf.
+
+(** two-layer combination: slot (2i+layer), q2's labels shifted by 10 *)
+Definition combine (q1 q2 : seq nat) : seq nat :=
+  flatten [seq [:: ithd q1 i; (ithd q2 i + 10)%nat] | i <- iota 0 5].
+
+(** merge the three post pairs (u2,u7,u9) = combined slots (2,3),(4,5),(6,7) *)
+Definition merge3 (c : seq nat) : seq nat :=
+  pmerge (pmerge (pmerge c 2 3) 4 5) 6 7.
+
+(** bunkbed objective: (u1_0 ~ u10_0, u1_0 ~ u10_1) masses *)
+Definition score (rt : table) : (N * N)%type :=
+  tfold (fun acc1 q1 w1 =>
+    tfold (fun acc2 q2 w2 =>
+      let c := merge3 (combine q1 q2) in
+      let w := w1 * w2 in
+      ((if ithd c 0 == ithd c 8 then acc2.1 + w else acc2.1),
+       (if ithd c 0 == ithd c 9 then acc2.2 + w else acc2.2))) rt acc1)
+    rt (0, 0).
+
+(** ** vm_compute mirrors for the restricted table and the score *)
+
+Lemma size_restrict_dp : PTree.fold (fun (n : nat) _ => S n) restrict_dp O = 47.
+Proof. by vm_compute. Qed.
+
+Lemma restrict_masses :
+  lists_eqb (sort_key (list_of restrict_dp)) (sort_key rw_list) = true.
+Proof. by vm_compute. Qed.
+
+Lemma restrict_total : sum_weights restrict_dp = 2 ^ 162.
+Proof. by vm_compute. Qed.
+
+Lemma score_check : score restrict_dp = (num_same, num_cross).
+Proof. by vm_compute. Qed.
+
+Lemma diff_check : num_cross - num_same = num_diff.
 Proof. by vm_compute. Qed.
