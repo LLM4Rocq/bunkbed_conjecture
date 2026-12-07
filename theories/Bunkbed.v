@@ -334,3 +334,112 @@ by rewrite card_imset //; exact: jinj.
 Qed.
 
 End PairCard.
+
+(** ** Copy lifting: one bunkbed copy's adjacency as a lifted base
+    relation *)
+
+Section CopyLift.
+
+Variable m : nat.  (* vertices of the base graph *)
+
+Lemma half_lt (x : 'I_(2 * m)) : (x./2)%N < m.
+Proof.
+have hi2m : (x : nat) < 2 * m := ltn_ord x.
+rewrite ltnNge; apply/negP => hge.
+have hm2 : m.*2 <= (x : nat)./2.*2 by rewrite leq_double.
+have hi3 : 2 * m <= (x : nat).
+  set J := (x : nat).
+  have m2 : 2 * m = m.*2 by rewrite mulnC muln2.
+  rewrite -(odd_double_half J) m2.
+  apply: (leq_trans hm2).
+  by rewrite (addnC (odd J)) leq_addr.
+by rewrite leqNgt hi2m in hi3.
+Qed.
+
+(** the base vertex of a bunkbed vertex *)
+Definition half_ord (x : 'I_(2 * m)) : 'I_m := Ordinal (half_lt x).
+
+Lemma val_half_ord (x : 'I_(2 * m)) : (half_ord x : nat) = (x./2)%N.
+Proof. by []. Qed.
+
+Lemma half_ord_ord2 (k : 'I_m) (b : bool) : half_ord (ord2 m k b) = k.
+Proof. apply: ord_inj. by rewrite /= mul2n addnC half_bit_double. Qed.
+
+(** a base relation lifted to copy b of the bunkbed *)
+Definition blift (b : bool) (r : rel 'I_m) : rel 'I_(2 * m) :=
+  [rel x y : 'I_(2 * m) |
+   (b == odd x) && (b == odd y) && r (half_ord x) (half_ord y)].
+
+Lemma odd_enc (u : nat) (b : bool) : odd (enc u b) = b.
+Proof.
+rewrite /enc oddD.
+have -> : odd (2 * u) = false; last by rewrite addFb; case: b.
+by rewrite mulnC muln2 odd_double.
+Qed.
+
+Lemma half_enc (u : nat) (b : bool) : (enc u b)./2 = u.
+Proof. by rewrite /enc mul2n addnC half_bit_double. Qed.
+
+(** nat-level characterization of equality with an encoded vertex *)
+Lemma enc_eq (u : nat) (b : bool) (x : nat) :
+  (enc u b == x) = (b == odd x) && (u == x./2).
+Proof.
+apply/eqP/andP.
+  move=> h. rewrite -h odd_enc half_enc. by rewrite !eqxx.
+move=> [hb hu]. move/eqP: hb => hb. move/eqP: hu => hu.
+rewrite hb hu. apply/eqP.
+by rewrite /enc mul2n addnC odd_double_half.
+Qed.
+
+(** edges of copy b lift exactly the base-edge test on halves *)
+Lemma edge_has_enc (e : nedge) (b : bool) (x y : 'I_(2 * m)) :
+  @edge_has (2 * m) (enc e.1 b, enc e.2 b) x y =
+  (b == odd x) && (b == odd y) &&
+  @edge_has m e (half_ord x) (half_ord y).
+Proof.
+rewrite /edge_has /= !enc_eq ?val_half_ord /=.
+by case: (b == odd x); case: (b == odd y);
+  case: (e.1 == x./2); case: (e.2 == y./2);
+  case: (e.1 == y./2); case: (e.2 == x./2).
+Qed.
+
+(** the adjacency of copy b is the b-lift of the selected adjacency *)
+Lemma adj_copy_blift (E : ngraph) (b : bool) (Sb : {set 'I_(size E)}) :
+  adj_copy m E b Sb =2 blift b (@adj_sel m E Sb).
+Proof.
+move=> x y. rewrite /adj_copy /= /blift /= /adj_sel /=.
+apply/idP/idP.
+  move/hasP => [k _ hk]. move/andP: hk => [hS he].
+  rewrite edge_has_enc in he. move: he => /andP [hpar hh].
+  move: hpar => /andP [hx hy].
+  rewrite hx hy /=.
+  apply/hasP. exists k. exact: mem_enum.
+  by rewrite hS hh.
+move/andP => [hpar hh]. move: hpar => /andP [hx hy].
+move/hasP: hh => [k _ hk]. move: hk => /andP [hS hh2].
+apply/hasP. exists k. exact: mem_enum.
+rewrite edge_has_enc hS hx hy /=. exact: hh2.
+Qed.
+
+End CopyLift.
+
+(** ** Posts as a union of pair relations *)
+
+Section BBposts.
+
+Variable n : nat.  (* vertices of the base graph *)
+
+(** one post as a relation *)
+Definition postR (t : nat) : rel 'I_(2 * n) :=
+  [rel x y | @edge_has (2 * n) (enc t false, enc t true) x y].
+
+Lemma posts_hasE (T : seq nat) (x y : 'I_(2 * n)) :
+  has (fun p => @edge_has (2 * n) p x y) (posts_of T) =
+  has (fun t => postR t x y) T.
+Proof.
+rewrite /posts_of has_map.
+apply: eq_has => t.
+by rewrite /postR /=.
+Qed.
+
+End BBposts.
