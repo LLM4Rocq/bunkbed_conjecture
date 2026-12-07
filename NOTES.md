@@ -65,14 +65,14 @@ gadget G_14 of Lemma 4.1) violates the bunkbed inequality at p = 1/2.
   card_pair. **INFRA DONE**; objective chain next.
 * Main.v  — sanity facts, final theorem, transfer into Statement.
 
-## Current status (Dec 7, ~day 3)
+## Current status (Dec 7, late day 3)
 
 - Statement.v: frozen; only `bunkbed_counterexample` Admitted (substituted at end).
-- Part.v / Perc.v / Gdata.v / Bunkbed-infra: complete, 0 Admitted.
-- Reference computation: Rocq DP prototype == Python == paper (N_same/cross/diff).
-- Build order now: Count.v → Gadget.v (summary+mass) → Outer.v (mixture proof
-  vs DP tables vs xpx5) → Bunkbed objective (posts+score+bridges via
-  partition/Count glue) → Main.
+- **DONE**: Part.v (codes, pmerge, prest/restriction), Perc.v (sunion, summ_compress, twin compression), Gdata.v (tables+N), Bunkbed.v (pair bijection, card_pair, copy-lift), Sanity.v (bitmask sanity), Outer.v (DP port + xpx mirrors + key14 adjudication), Count.v (etree/tG82 products).
+- **Main.v plumbing done**: prob_lt_of_counts, N2Nat_lt, counts_lt, bunkbed_main modulo the two aggregation hypotheses `agg_dst0/agg_dst1`.
+- **IN FLIGHT**: Gadget.v (fan masses + summary), AdjG82.v (12-piece decomposition), Score.v (compress×12 + posts + scls bridge), Outer.v restrict/score port (vm checks against rw_list/num), Aggregate.v (counting crown → agg_dst0/agg_dst1).
+- Remaining solo work: hypothesis discharge in Main.v (instantiate Section Aggregate), Statement.v theorem substitution, NOTES.md finalization, axiom audit.
+- Interfaces pinned: score slots (key i, layer l) ↦ 2i+l on restricted keys [0;1;6;8;9]; merge3 = post pmerges (2,3),(4,5),(6,7); score reads slots 0 vs 8 (dst2-same) / 0 vs 9 (cross); N-side arithmetic for all leaves > 1e8 (nat VM wraps 2^63).
 
 ## Status
 
