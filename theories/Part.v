@@ -220,3 +220,84 @@ have hnth z : nth 0 [seq (if l == maxn (nth 0 c x) (nth 0 c y)
 rewrite /scls !hnth.
 exact: mrg (negbT hxy).
 Qed.
+
+(** ** Pair-closure and merge vs canonical codes *)
+
+(** union of relations and the undirected pair-edge *)
+Definition runion (T : finType) (r1 r2 : rel T) : rel T :=
+  [rel a b | r1 a b || r2 a b].
+
+Definition rpair (T : finType) (x y : T) : rel T :=
+  [rel a b | ((a == x) && (b == y)) || ((a == y) && (b == x))].
+
+Arguments runion {T} r1 r2.
+Arguments rpair {T} x y.
+
+Lemma rpair_sym (T : finType) (x y : T) : symmetric (rpair x y).
+Proof.
+by move=> a b; rewrite /rpair /=; case: (a == x); case: (b == y);
+  case: (b == x); case: (a == y).
+Qed.
+
+Lemma runion_sym (T : finType) (r1 r2 : rel T) :
+  symmetric r1 -> symmetric r2 -> symmetric (runion r1 r2).
+Proof. by move=> s1 s2 a b; rewrite /runion /= s1 s2. Qed.
+
+(** closing a symmetric relation by one undirected pair *)
+Lemma connect_add_pair (T : finType) (r : rel T) (X Y x y : T) :
+  symmetric r ->
+  connect (runion r (rpair X Y)) x y =
+  connect r x y || ((connect r x X) && (connect r Y y)) ||
+                ((connect r x Y) && (connect r X y)).
+Proof.
+move=> sym.
+have srr : subrel r (connect (runion r (rpair X Y))).
+  move=> a b hab. apply: connect1. by rewrite /runion /= hab.
+have subr := connect_sub srr.
+have srp : subrel (rpair X Y) (connect (runion r (rpair X Y))).
+  move=> a b hab. apply: connect1. by rewrite /runion /= hab orbT.
+apply/idP/idP; last first.
+  case/orP => [h|h].
+    case/orP: h => h; first exact: (connect_sub srr h).
+    move/andP: h => [h1 h2].
+    have hxy : connect (runion r (rpair X Y)) X Y.
+      by apply: srp; rewrite /rpair /= !(eqxx, orTb).
+    exact: (connect_trans (connect_trans (connect_sub srr h1) hxy)
+                         (connect_sub srr h2)).
+  move/andP: h => [h1 h2].
+  have hxy : connect (runion r (rpair X Y)) Y X.
+    by apply: srp; rewrite /rpair /= !(eqxx, orbT).
+  exact: (connect_trans (connect_trans (connect_sub srr h1) hxy)
+                       (connect_sub srr h2)).
+move/connectP => [p hp hlast].
+elim: p x hp hlast => /=; first by move=> x _ ->; rewrite connect0.
+move=> a l ih x /andP [hxa hl] hlast.
+move: (ih _ hl hlast) => ihres.
+move: hxa; rewrite /runion /= => /orP [hx|hx].
+  case/orP: ihres => h1.
+    case/orP: h1 => h1.
+      by rewrite (connect_trans (connect1 hx) h1) orTb.
+    move/andP: h1 => [h1 h2].
+    by rewrite (connect_trans (connect1 hx) h1) h2 !(orbT, orTb).
+  move/andP: h1 => [h1 h2].
+  by rewrite (connect_trans (connect1 hx) h1) h2 !(orbT, orTb).
+move: hx; rewrite /rpair /= => /orP [/andP [/eqP ex /eqP ea]|/andP [/eqP ex /eqP ea]].
+  rewrite ex; rewrite ea in ihres.
+  case/orP: ihres => h1.
+    case/orP: h1 => h1.
+      by rewrite connect0 h1 !(orbT, orTb).
+    move/andP: h1 => [h1 h2].
+    rewrite (@connect_symmetric _ _ sym) in h1.
+    by rewrite (connect_trans h1 h2) orTb.
+  move/andP: h1 => [h1 h2].
+  by rewrite h2 orTb.
+rewrite ex; rewrite ea in ihres.
+case/orP: ihres => h1.
+  case/orP: h1 => h1.
+    by rewrite connect0 h1 !(orbT, orTb).
+  move/andP: h1 => [h1 h2].
+  by rewrite h2 orTb.
+move/andP: h1 => [h1 h2].
+rewrite (@connect_symmetric _ _ sym) in h1.
+by rewrite (connect_trans h1 h2) orTb.
+Qed.
