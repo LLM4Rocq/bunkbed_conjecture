@@ -40,6 +40,25 @@ gadget G_14 of Lemma 4.1) violates the bunkbed inequality at p = 1/2.
 * diff = 1597337627147542723347685051738652375482124725513433 > 0
   (gap prob ~ 4.67e-47, consistent with paper's ~1e-47 claim).
 
+## Endgame assembly (decision)
+
+The final theorem cannot be proved inside Statement.v itself: its proof
+needs Part/Perc/Bunkbed/.../Aggregate, all of which `Require` Statement.v —
+importing them back into Statement.v would create a require cycle (DAG).
+So at the end:
+
+1. Main.v contains `Theorem bunkbed_counterexample : <verbatim statement
+   of Statement.v, checked byte-identical>` proved from
+   `bunkbed_main Aggregate.agg_dst0 Aggregate.agg_dst1` (both delivered by
+   Aggregate.v), closing Section Aggregate.
+2. Statement.v's trailing `Proof. Admitted.` block is replaced by a short
+   comment pointing to Main.v (statement text lives verbatim in Main.v;
+   Statement.v keeps every definition byte-identical).  Rationale recorded
+   here per INITIAL_PROMPT's transparency rule.
+3. Audit: every file compiles; no Admitted/admit/Axiom/Parameter;
+   `Print Assumptions bunker`= "Closed under the global context" on
+   Main.bunkbed_counterexample.
+
 ## Proof plan (files)
 
 * Part.v  — partition codes (min-rep), class relations, canonicality,
