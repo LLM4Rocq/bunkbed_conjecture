@@ -159,12 +159,12 @@ End BaseLemmas.
 
 (** ** Single-edge merge *)
 
-(** merge the classes of positions x and y, keeping min-rep labels *)
+(** merge the classes of positions x and y, keeping min-rep labels;
+    when lx = ly the map is the identity *)
 Definition pmerge (c : seq nat) (x y : nat) : seq nat :=
   let lx := nth 0 c x in
   let ly := nth 0 c y in
-  if lx == ly then c
-  else map (fun l => if l == maxn lx ly then minn lx ly else l) c.
+  map (fun l => if l == maxn lx ly then minn lx ly else l) c.
 
 (** label algebra of one merge *)
 Lemma mrg (lx ly a b : nat) : lx != ly ->
@@ -191,33 +191,32 @@ Lemma scls_pmerge (c : seq nat) (x y i j : nat) :
   scls (pmerge c x y) i j =
   scls c i j || ((scls c i x) && (scls c j y)) || ((scls c i y) && (scls c j x)).
 Proof.
-rewrite /pmerge.
-case hxy : (nth 0 c x == nth 0 c y) => /=.
-  move/eqP: hxy => hxy.
-  rewrite /scls.
-  case hij : (nth 0 c i == nth 0 c j); first by rewrite !orTb.
-  suff -> : ((nth 0 c i == nth 0 c x) && (nth 0 c j == nth 0 c y)) ||
-            ((nth 0 c i == nth 0 c y) && (nth 0 c j == nth 0 c x)) = false.
-    by [].
-  apply/negbTE/negP => /orP [/andP [/eqP e1 /eqP e2]|/andP [/eqP e1 /eqP e2]].
-    by rewrite e1 hxy e2 eqxx in hij.
-  by rewrite e1 e2 -hxy eqxx in hij.
-have hnth z : nth 0 [seq (if l == maxn (nth 0 c x) (nth 0 c y)
-                          then minn (nth 0 c x) (nth 0 c y) else l) | l <- c] z =
+have hnth z : nth 0 (pmerge c x y) z =
               (if nth 0 c z == maxn (nth 0 c x) (nth 0 c y)
                then minn (nth 0 c x) (nth 0 c y) else nth 0 c z).
+  rewrite /pmerge.
   case: (ltnP z (size c)) => hz.
     by rewrite (nth_map 0 _ _ hz).
+  rewrite (@nth_default _ _ _ _ hz).
   have hzm : size [seq (if l == maxn (nth 0 c x) (nth 0 c y)
                         then minn (nth 0 c x) (nth 0 c y) else l) | l <- c] <= z.
     by rewrite size_map.
-  rewrite (@nth_default _ _ _ _ hzm) (@nth_default _ _ _ _ hz).
+  rewrite (@nth_default _ _ _ _ hzm).
   set lx := nth 0 c x; set ly := nth 0 c y.
   case h01 : (0 == maxn lx ly); last by [].
   move/eqP: h01 => h01.
   apply/eqP; rewrite eqn_leq leq0n /=; rewrite h01.
   exact: leq_trans (geq_minl _ _) (leq_maxl _ _).
 rewrite /scls !hnth.
+set lx := nth 0 c x; set ly := nth 0 c y.
+case hxy : (lx == ly) => /=.
+  move/eqP: hxy => hxy.
+  rewrite hxy maxnn minnn.
+  case: (eqVneq (nth 0 c i) ly) => [->|hi]; case: (eqVneq (nth 0 c j) ly) => [|hj].
+  - by move=> _; rewrite !eqxx orTb.
+  - by rewrite (eq_sym _ (nth 0 c j)) (negbTE hj) !andbF !orbF.
+  - by move=> hj_eq; rewrite hj_eq (negbTE hi) !andFb !orbF.
+  - by rewrite !andFb !orbF.
 exact: mrg (negbT hxy).
 Qed.
 
@@ -300,4 +299,275 @@ case/orP: ihres => h1.
 move/andP: h1 => [h1 h2].
 rewrite (@connect_symmetric _ _ sym) in h1.
 by rewrite (connect_trans h1 h2) orTb.
+Qed.
+
+(** ** find via minimality *)
+
+Lemma find_eq (T : Type) (x0 : T) (p : pred T) (s : seq T) (m : nat) :
+  m <= size s ->
+  (m < size s -> p (nth x0 s m)) ->
+  (forall j, j < m -> p (nth x0 s j) = false) ->
+  find p s = m.
+Proof.
+move=> hle msat mbelow.
+have hfm : find p s <= m.
+  case: (ltnP m (size s)) => hms.
+    have hsat := msat hms.
+    rewrite leqNgt; apply/negP => hmf.
+    by have := before_find x0 hmf; rewrite hsat.
+  exact: leq_trans (find_size _ _) hms.
+have hmf : m <= find p s.
+  case: (ltnP m (size s)) => hms.
+    rewrite leqNgt; apply/negP => hmf2.
+    have hhas : has p s by rewrite has_find; exact: ltn_trans hmf2 hms.
+    have hpf := nth_find x0 hhas.
+    by rewrite (mbelow _ hmf2) in hpf.
+  have hm : m = size s by apply/eqP; rewrite eqn_leq hle hms.
+  rewrite hm.
+  rewrite leqNgt; apply/negP => hmf2.
+  have hhas : has p s by rewrite has_find.
+  rewrite -hm in hmf2.
+  have hpf := nth_find x0 hhas.
+  by rewrite (mbelow _ hmf2) in hpf.
+by apply/eqP; rewrite eqn_leq hfm hmf.
+Qed.
+
+Lemma find_le_nth (T : Type) (x0 : T) (p : pred T) (s : seq T) (j : nat) :
+  p (nth x0 s j) -> j < size s -> find p s <= j.
+Proof.
+move=> hj hs.
+rewrite leqNgt; apply/negP => hf.
+by move: (before_find x0 hf); rewrite hj.
+Qed.
+
+(** ** merge preserves canonicality *)
+
+Lemma canon_pmerge (k : nat) (c : seq nat) (x y : nat) :
+  canon k c -> canon k (pmerge c x y).
+Proof.
+move=> [hsz hfind].
+have hC0 (hk : 0 < k) : nth 0 c (Ordinal hk) = 0.
+  rewrite (hfind (Ordinal hk)).
+  apply: (@find_eq _ (Ordinal hk) _ _ 0 _ _ _).
+  - by [].
+  - move=> _.
+    rewrite (nth_ord_enum (Ordinal hk) (Ordinal hk)).
+    by rewrite /scls eqxx.
+  - by move=> j; rewrite ltn0.
+have hsp (a : 'I_k) (hml : nth 0 c a < k) : scls c a (Ordinal hml).
+  have hh : has (fun j : 'I_k => scls c a j) (enum 'I_k).
+    apply/hasP; exists a; first by rewrite mem_enum.
+    by rewrite /scls eqxx.
+  have hsp0 := @nth_find _ a (fun j : 'I_k => scls c a j) (enum 'I_k) hh.
+  rewrite -(hfind a) in hsp0.
+  rewrite (nth_ord_enum a (Ordinal hml)) in hsp0.
+  exact: hsp0.
+have hfl (b : 'I_k) (j : nat) (hj : j < k) :
+    scls c b (Ordinal hj) -> nth 0 c b <= j.
+  move=> hsat.
+  have e3 : nth b (enum 'I_k) j = Ordinal hj.
+    exact: (nth_ord_enum b (Ordinal hj)).
+  have hsat2 : scls c b (nth b (enum 'I_k) j) by rewrite e3.
+  rewrite (hfind b).
+  have hjs : j < size (enum 'I_k) by rewrite size_enum_ord.
+  exact: (@find_le_nth _ b _ _ _ hsat2 hjs).
+have hfix (a : 'I_k) : nth 0 c (nth 0 c a) = nth 0 c a.
+  set mi := nth 0 c a.
+  have hfs : find (fun j : 'I_k => scls c a j) (enum 'I_k) < k.
+    rewrite -[X in _ < X]size_enum_ord -has_find.
+    apply/hasP; exists a; first by rewrite mem_enum.
+    by rewrite /scls eqxx.
+  have hml : mi < k by rewrite /mi (hfind a); exact: hfs.
+  rewrite (_ : nth 0 c mi = nth 0 c (Ordinal hml)) //.
+  rewrite (hfind (Ordinal hml)).
+  apply: (@find_eq _ (Ordinal hml) _ _ mi _ _ _).
+  - rewrite size_enum_ord; exact: ltnW hml.
+  - move=> _.
+    rewrite (nth_ord_enum (Ordinal hml) (Ordinal hml)).
+    by rewrite /scls eqxx.
+  - move=> j hj.
+    have hj2 : j < k by exact: ltn_trans hj hml.
+    rewrite (nth_ord_enum (Ordinal hml) (Ordinal hj2)).
+    apply/negbTE/negP => hsat.
+    move: (hsp a hml). move/eqP => e2.
+    move/eqP: hsat => e1.
+    have hsA : scls c a (Ordinal hj2) by rewrite /scls e2 e1.
+    have := hfl a j hj2 hsA.
+    move=> hge. have hjj := ltn_leq_trans hj hge.
+    by rewrite ltnn in hjj.
+split; first by rewrite /pmerge size_map hsz.
+move=> i.
+have hk : 0 < k by exact: leq_ltn_trans (leq0n i) (ltn_ord i).
+have hbound (z : nat) : nth 0 c z < k.
+  case: (ltnP z k) => hz.
+  - have hle : nth 0 c (Ordinal hz) <= z.
+      by apply: (hfl (Ordinal hz) z hz); rewrite /scls eqxx.
+    exact: leq_ltn_trans hle hz.
+  - rewrite -hsz in hz.
+    by rewrite (@nth_default _ _ _ _ hz).
+have hfixv (z : nat) : nth 0 c (nth 0 c z) = nth 0 c z.
+  case: (ltnP z k) => hz.
+  - exact: hfix (Ordinal hz).
+  - rewrite -hsz in hz.
+    rewrite (@nth_default _ _ _ _ hz).
+    exact: hC0 hk.
+have hminv (z : nat) (j0 : 'I_k) : scls c z j0 -> nth 0 c z <= j0.
+  case: (ltnP z k) => hz.
+  - move=> h.
+    exact: (hfl (Ordinal hz) j0 (ltn_ord j0) h).
+  - move=> _.
+    rewrite -hsz in hz.
+    rewrite (@nth_default _ _ _ _ hz).
+    exact: leq0n.
+set lx := nth 0 c x.
+set ly := nth 0 c y.
+have hlxK : lx < k by exact: hbound x.
+have hlyK : ly < k by exact: hbound y.
+have hlxfix : nth 0 c lx = lx by exact: hfixv x.
+have hlyfix : nth 0 c ly = ly by exact: hfixv y.
+have hmK : minn lx ly < k.
+  exact: leq_ltn_trans (geq_minl lx ly) hlxK.
+have hnth (z : nat) : nth 0 (pmerge c x y) z =
+    if nth 0 c z == maxn lx ly then minn lx ly else nth 0 c z.
+  rewrite /pmerge.
+  case: (ltnP z (size c)) => hz.
+  - by rewrite (nth_map 0 _ _ hz).
+  - rewrite (@nth_default _ _ _ _ hz).
+    have hzm : size [seq (if l == maxn (nth 0 c x) (nth 0 c y)
+                          then minn (nth 0 c x) (nth 0 c y) else l)
+                        | l <- c] <= z.
+      by rewrite size_map.
+    rewrite (@nth_default _ _ _ _ hzm).
+    case h01 : (0 == maxn lx ly); last by [].
+    move/eqP: h01 => h01.
+    apply/eqP; rewrite eqn_leq leq0n /=; rewrite h01.
+    exact: leq_trans (geq_minl _ _) (leq_maxl _ _).
+rewrite hnth.
+set li := nth 0 c i.
+have hliK : li < k by exact: hbound i.
+have hlifix : nth 0 c li = li by exact: hfixv i.
+case hliM : (li == maxn lx ly) => /=.
+- symmetry.
+  apply: (find_eq _ i _ _ (minn lx ly)).
+  + rewrite size_enum_ord; exact: ltnW hmK.
+  + move=> _.
+    rewrite (nth_ord_enum i (Ordinal hmK)) /= scls_pmerge.
+    case: (ltnP lx ly) => hcmp.
+    * have eM : maxn lx ly = ly.
+        by apply/maxn_idPr; exact: ltnW hcmp.
+      have em : minn lx ly = lx.
+        by apply/minn_idPl; exact: ltnW hcmp.
+      apply/orP; right; apply/orP; right; apply/andP; split.
+      -- rewrite /scls -/li -/ly.
+         move: hliM; rewrite eM => /eqP ->.
+         by rewrite eqxx.
+      -- rewrite /scls -/lx.
+         rewrite (_ : nth 0 c (Ordinal hmK) = nth 0 c (minn lx ly)) //.
+         by rewrite em hlxfix eqxx.
+    * have eM : maxn lx ly = lx by apply/maxn_idPl.
+      have em : minn lx ly = ly by apply/minn_idPr.
+      apply/orP; right; apply/orP; left; apply/andP; split.
+      -- rewrite /scls -/li -/lx.
+         move: hliM; rewrite eM => /eqP ->.
+         by rewrite eqxx.
+      -- rewrite /scls -/ly.
+         rewrite (_ : nth 0 c (Ordinal hmK) = nth 0 c (minn lx ly)) //.
+         by rewrite em hlyfix eqxx.
+  + move=> j hj.
+    have hj2 : j < k by exact: ltn_trans hj hmK.
+    rewrite (nth_ord_enum i (Ordinal hj2)) /= scls_pmerge.
+    have hmle : minn lx ly <= li.
+      move: hliM => /eqP ->.
+      exact: leq_trans (geq_minl _ _) (leq_maxl _ _).
+    have hf1 : scls c i (Ordinal hj2) = false.
+      apply/negbTE/negP => h.
+      have hlij : li <= j by exact: hminv i _ h.
+      have h0 : j < j.
+        exact: ltn_leq_trans hj (leq_trans hmle hlij).
+      by rewrite ltnn in h0.
+    have hf2 : scls c i x && scls c (Ordinal hj2) y = false.
+      apply/negbTE/negP; move/andP => [_ hoy].
+      have hlyj : ly <= j.
+        have hsyo : scls c y (Ordinal hj2).
+          move: hoy; rewrite /scls -/ly; move/eqP => e.
+          by rewrite e eqxx.
+        exact: hminv y _ hsyo.
+      have h0 : j < j.
+        exact: ltn_leq_trans hj (leq_trans (geq_minr lx ly) hlyj).
+      by rewrite ltnn in h0.
+    have hf3 : scls c i y && scls c (Ordinal hj2) x = false.
+      apply/negbTE/negP; move/andP => [_ hox].
+      have hlxj : lx <= j.
+        have hsxo : scls c x (Ordinal hj2).
+          move: hox; rewrite /scls -/lx; move/eqP => e.
+          by rewrite e eqxx.
+        exact: hminv x _ hsxo.
+      have h0 : j < j.
+        exact: ltn_leq_trans hj (leq_trans (geq_minl lx ly) hlxj).
+      by rewrite ltnn in h0.
+    by rewrite hf1 hf2 hf3.
+- symmetry.
+  apply: (find_eq _ i _ _ li).
+  + rewrite size_enum_ord; exact: ltnW hliK.
+  + move=> _.
+    rewrite (nth_ord_enum i (Ordinal hliK)) /= scls_pmerge.
+    apply/orP; left.
+    rewrite /scls -/li.
+    rewrite (_ : nth 0 c (Ordinal hliK) = nth 0 c li) //.
+    by rewrite hlifix eqxx.
+  + move=> j hj.
+    have hj2 : j < k by exact: ltn_trans hj hliK.
+    rewrite (nth_ord_enum i (Ordinal hj2)) /= scls_pmerge.
+    have hf1 : scls c i (Ordinal hj2) = false.
+      apply/negbTE/negP => h.
+      have hlij : li <= j by exact: hminv i _ h.
+      have h0 : j < j by exact: ltn_leq_trans hj hlij.
+      by rewrite ltnn in h0.
+    have hf2 : scls c i x && scls c (Ordinal hj2) y = false.
+      apply/negbTE/negP; move/andP => [hix hoy].
+      have elx : li = lx by move: hix; rewrite /scls -/li -/lx => /eqP.
+      have hlyj : ly <= j.
+        have hsyo : scls c y (Ordinal hj2).
+          move: hoy; rewrite /scls -/ly; move/eqP => e.
+          by rewrite e eqxx.
+        exact: hminv y _ hsyo.
+      rewrite elx in hj.
+      have h1 : ly < lx by exact: leq_ltn_trans hlyj hj.
+      have eM : maxn lx ly = lx.
+        by apply/maxn_idPl; exact: ltnW h1.
+      by rewrite elx eM eqxx in hliM.
+    have hf3 : scls c i y && scls c (Ordinal hj2) x = false.
+      apply/negbTE/negP; move/andP => [hiy hox].
+      have ely : li = ly by move: hiy; rewrite /scls -/li -/ly => /eqP.
+      have hlxj : lx <= j.
+        have hsxo : scls c x (Ordinal hj2).
+          move: hox; rewrite /scls -/lx; move/eqP => e.
+          by rewrite e eqxx.
+        exact: hminv x _ hsxo.
+      rewrite ely in hj.
+      have h1 : lx < ly by exact: leq_ltn_trans hlxj hj.
+      have eM : maxn lx ly = ly.
+        by apply/maxn_idPr; exact: ltnW h1.
+      by rewrite ely eM eqxx in hliM.
+    by rewrite hf1 hf2 hf3.
+Qed.
+
+(** merge is the canonical code of the one-pair closure *)
+Lemma pmerge_c_of_rel (k : nat) (r : rel 'I_k) (X Y : 'I_k) :
+  symmetric r ->
+  c_of_rel k (runion r (rpair X Y)) = pmerge (c_of_rel k r) X Y.
+Proof.
+move=> sym.
+have sym2 : symmetric (runion r (rpair X Y)).
+  exact: (@runion_sym _ _ _ sym (@rpair_sym _ X Y)).
+apply: canon_eq.
+- exact: (canon_c_of_rel _ _ sym2).
+- apply: canon_pmerge.
+  exact: (canon_c_of_rel _ _ sym).
+- move=> i j.
+  rewrite (scls_c_of_rel _ _ sym2 i j).
+  rewrite scls_pmerge !(scls_c_of_rel _ _ sym).
+  rewrite (connect_add_pair _ _ X Y i j sym).
+  by rewrite (@connect_symmetric _ _ sym Y j)
+             (@connect_symmetric _ _ sym X j).
 Qed.
