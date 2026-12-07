@@ -156,3 +156,67 @@ Qed.
 
 End BaseLemmas.
 
+
+(** ** Single-edge merge *)
+
+(** merge the classes of positions x and y, keeping min-rep labels *)
+Definition pmerge (c : seq nat) (x y : nat) : seq nat :=
+  let lx := nth 0 c x in
+  let ly := nth 0 c y in
+  if lx == ly then c
+  else map (fun l => if l == maxn lx ly then minn lx ly else l) c.
+
+(** label algebra of one merge *)
+Lemma mrg (lx ly a b : nat) : lx != ly ->
+  ((if a == maxn lx ly then minn lx ly else a) ==
+   (if b == maxn lx ly then minn lx ly else b))
+  = (a == b) || ((a == lx) && (b == ly)) || ((a == ly) && (b == lx)).
+Proof.
+move=> h.
+case: (ltnP lx ly) => hl.
+  case: (eqVneq a ly) => [->|hay]; case: (eqVneq b ly) => [->|hby].
+  - by rewrite !(eqxx, orbT).
+  - by rewrite andbF !orbF andTb eq_sym.
+  - by rewrite (negbTE hay) andbT andFb !orbF.
+  - by rewrite andbF andFb !orbF.
+case: (eqVneq a lx) => [->|hax]; case: (eqVneq b lx) => [->|hbx].
+- by rewrite !(eqxx, orbT).
+- by rewrite andTb andbF !orbF eq_sym.
+- by rewrite andFb andbT (negbTE hax) !orbF.
+- by rewrite andFb andbF !orbF.
+Qed.
+
+(** classes after one merge (pure label statement, any labeling) *)
+Lemma scls_pmerge (c : seq nat) (x y i j : nat) :
+  scls (pmerge c x y) i j =
+  scls c i j || ((scls c i x) && (scls c j y)) || ((scls c i y) && (scls c j x)).
+Proof.
+rewrite /pmerge.
+case hxy : (nth 0 c x == nth 0 c y) => /=.
+  move/eqP: hxy => hxy.
+  rewrite /scls.
+  case hij : (nth 0 c i == nth 0 c j); first by rewrite !orTb.
+  suff -> : ((nth 0 c i == nth 0 c x) && (nth 0 c j == nth 0 c y)) ||
+            ((nth 0 c i == nth 0 c y) && (nth 0 c j == nth 0 c x)) = false.
+    by [].
+  apply/negbTE/negP => /orP [/andP [/eqP e1 /eqP e2]|/andP [/eqP e1 /eqP e2]].
+    by rewrite e1 hxy e2 eqxx in hij.
+  by rewrite e1 e2 -hxy eqxx in hij.
+have hnth z : nth 0 [seq (if l == maxn (nth 0 c x) (nth 0 c y)
+                          then minn (nth 0 c x) (nth 0 c y) else l) | l <- c] z =
+              (if nth 0 c z == maxn (nth 0 c x) (nth 0 c y)
+               then minn (nth 0 c x) (nth 0 c y) else nth 0 c z).
+  case: (ltnP z (size c)) => hz.
+    by rewrite (nth_map 0 _ _ hz).
+  have hzm : size [seq (if l == maxn (nth 0 c x) (nth 0 c y)
+                        then minn (nth 0 c x) (nth 0 c y) else l) | l <- c] <= z.
+    by rewrite size_map.
+  rewrite (@nth_default _ _ _ _ hzm) (@nth_default _ _ _ _ hz).
+  set lx := nth 0 c x; set ly := nth 0 c y.
+  case h01 : (0 == maxn lx ly); last by [].
+  move/eqP: h01 => h01.
+  apply/eqP; rewrite eqn_leq leq0n /=; rewrite h01.
+  exact: leq_trans (geq_minl _ _) (leq_maxl _ _).
+rewrite /scls !hnth.
+exact: mrg (negbT hxy).
+Qed.
