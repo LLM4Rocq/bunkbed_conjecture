@@ -191,3 +191,146 @@ exact: Kb true.
 Qed.
 
 End Horiz.
+
+(** ** The pair bijection: configurations of the bunkbed as pairs of
+    copy configurations *)
+
+Section PairCard.
+
+Variable E : ngraph.
+
+Definition joinset (A B : {set 'I_(size E)}) : {set 'I_(size (horiz_of E))} :=
+  [set hord2 E k false | k in A] :|: [set hord2 E k true | k in B].
+
+Lemma hord2_inj (b : bool) : injective (fun k => hord2 E k b).
+Proof.
+move=> k1 k2 h.
+have ev : 2 * k1 + b = 2 * k2 + b.
+  by move/(congr1 val) : h => /=; rewrite ?val_hord2.
+have e3 : (k1 : nat) = (k2 : nat).
+  move/(congr1 (fun x => x - b)): ev.
+  rewrite !addnK => ev2.
+  have e5 : k1.*2 = k2.*2 by rewrite -!mul2n ev2.
+  move/eqP: e5. move/eqP => hd.
+  exact: double_inj hd.
+apply: val_inj. exact: e3.
+Qed.
+
+(** joint injectivity of the (k, b) encoding *)
+Lemma hord2_pair_inj (k1 k2 : 'I_(size E)) (b1 b2 : bool) :
+  hord2 E k1 b1 = hord2 E k2 b2 -> k1 = k2 /\ b1 = b2.
+Proof.
+move=> h.
+have ev : 2 * k1 + b1 = 2 * k2 + b2.
+  by move/(congr1 val) : h => /=; rewrite ?val_hord2.
+have ek : k1 = k2.
+  have ue1 : (k1 : nat) = (2 * k1 + b1)./2.
+    by rewrite mul2n addnC half_bit_double.
+  have ue2 : (k2 : nat) = (2 * k2 + b2)./2.
+    by rewrite mul2n addnC half_bit_double.
+  apply: ord_inj. by rewrite ue1 ue2 ev.
+have eb : (b1 : nat) = (b2 : nat).
+  move/(congr1 (fun x => x - (2 * k1))): ev.
+  by rewrite -ek !addKn.
+split.
+- exact: ek.
+clear h ev.
+by move: eb; case: b1; case: b2 => eb //=; discriminate eb.
+Qed.
+
+(** membership in an imset along one copy bit *)
+Lemma hord2_img (A : {set 'I_(size E)}) (b : bool) (k : 'I_(size E)) :
+  (hord2 E k b \in [set hord2 E k0 b | k0 in A]) = (k \in A).
+Proof.
+apply/idP/idP.
+  move/imsetP => [k0 hIn hE].
+  have [ek _] := hord2_pair_inj _ _ _ _ hE.
+  by rewrite ek.
+move=> hIn. apply/imsetP. by exists k.
+Qed.
+
+(** membership in an imset of the OTHER copy bit is impossible *)
+Lemma hord2_img_neq (A : {set 'I_(size E)}) (b b2 : bool)
+      (k : 'I_(size E)) :
+  b != b2 ->
+  (hord2 E k b \in [set hord2 E k0 b2 | k0 in A]) = false.
+Proof.
+move=> hneq.
+apply/negbTE/negP => /imsetP [k0 hIn hE].
+have [_ hb] := hord2_pair_inj _ _ _ _ hE.
+by move: hneq; rewrite hb eqxx.
+Qed.
+
+Lemma copyset_joinset (A B : {set 'I_(size E)}) (b : bool) :
+  copyset E (joinset A B) b = (if b then B else A).
+Proof.
+apply/setP => k.
+case: b; rewrite inE /joinset !inE /=.
+  rewrite (hord2_img_neq _ true false _ isT) orFb hord2_img.
+  by [].
+rewrite hord2_img (hord2_img_neq _ false true _ isT) orbF.
+by [].
+Qed.
+
+(** every horizontal-edge position is a (copy, edge) pair *)
+Lemma hord2_surj (i : 'I_(size (horiz_of E))) :
+  exists k b, i = hord2 E k b.
+Proof.
+have hi2m : (i : nat) < 2 * size E.
+  by rewrite -size_horiz; exact: ltn_ord.
+have hk : (i./2)%N < size E.
+  rewrite ltnNge; apply/negP => hge.
+  have hm2 : (size E).*2 <= (i : nat)./2.*2 by rewrite leq_double.
+  have hi3 : 2 * size E <= (i : nat).
+    set J := (i : nat).
+    have m2 : 2 * size E = (size E).*2 by rewrite mulnC muln2.
+    rewrite -(odd_double_half J) m2.
+    apply: (leq_trans hm2).
+    by rewrite (addnC (odd J)) leq_addr.
+  by rewrite leqNgt hi2m in hi3.
+exists (Ordinal hk), (odd (i : nat)).
+apply: ord_inj.
+have decomp := odd_double_half (i : nat).
+by rewrite /= mulnC muln2 addnC.
+Qed.
+
+Lemma joinset_copyset (S : {set 'I_(size (horiz_of E))}) :
+  joinset (copyset E S false) (copyset E S true) = S.
+Proof.
+apply/setP => i.
+have [k [b0 ->]] := hord2_surj i.
+case: b0; rewrite /joinset ?inE /=.
+  rewrite (hord2_img_neq _ true false _ isT) orFb hord2_img.
+  by rewrite ?inE.
+rewrite hord2_img (hord2_img_neq _ false true _ isT) orbF.
+by rewrite ?inE.
+Qed.
+
+Lemma card_pair (P : {set 'I_(size E)} -> {set 'I_(size E)} -> bool) :
+  #| [set S : {set 'I_(size (horiz_of E))} |
+      P (copyset E S false) (copyset E S true)] | =
+  #| [set p : {set 'I_(size E)} * {set 'I_(size E)} | P p.1 p.2] |.
+Proof.
+have jinj : injective (fun ab : {set 'I_(size E)} * {set 'I_(size E)} =>
+                         joinset ab.1 ab.2).
+  move=> [A B] [A' B'] e /=.
+  have e1 : A = A'.
+    have := congr1 (fun S0 => copyset E S0 false) e.
+    by rewrite !copyset_joinset.
+  have e2 : B = B'.
+    have := congr1 (fun S0 => copyset E S0 true) e.
+    by rewrite !copyset_joinset.
+  by rewrite e1 e2.
+have -> : [set S | P (copyset E S false) (copyset E S true)] =
+  [set joinset ab.1 ab.2 | ab in [set ab | P ab.1 ab.2]].
+  apply/setP => S0; rewrite inE.
+  apply/idP/imsetP => [hP | [[A B] hP ->]].
+    exists (copyset E S0 false, copyset E S0 true) => //=.
+      by rewrite inE.
+    apply: esym. exact: (joinset_copyset S0).
+  move: hP; rewrite inE => hP2.
+  by rewrite !copyset_joinset; exact: hP2.
+by rewrite card_imset //; exact: jinj.
+Qed.
+
+End PairCard.
