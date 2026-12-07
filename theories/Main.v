@@ -102,3 +102,19 @@ by rewrite expn_gt0.
 Qed.
 
 End Aggregate.
+
+(** ** Closing the counterexample
+
+    Once Aggregate.v lands, the final assembly is:
+
+    From Bunkbed Require Import Aggregate.
+
+    Theorem bunkbed_final :
+      (prob_bb n82 G82E T82 src dst0 < prob_bb n82 G82E T82 src dst1)%R.
+    Proof.
+    exact: (bunkbed_main Aggregate.agg_dst0 Aggregate.agg_dst1).
+    Qed.
+
+    then Statement.v's [bunkbed_counterexample] is closed by
+    `exact: bunkbed_final.` and the whole project re-audited with
+    Print Assumptions (target: "Closed under the global context"). *)
