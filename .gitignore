@@ -1,0 +1,9 @@
+_opam/
+*.vo
+*.vok
+*.vos
+*.glob
+.*.aux
+lia.cache
+theories/rocq_mcp_cache_*.v
+vendor/
