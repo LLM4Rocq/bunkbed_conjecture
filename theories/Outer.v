@@ -113,7 +113,8 @@ Definition tadd (t : table) (c : seq nat) (w : N) : table :=
 Definition tfold {B} (f : B -> seq nat -> N -> B) (t : table) (b : B) : B :=
   PTree.fold (fun b v => f b v.1 v.2) t b.
 
-(** ** Gadget W counts (n = 14, p = 1/2), order (abc, a|bc, ab|c, ac|b, a|b|c) *)
+(** ** Gadget W counts (n = 14, p = 1/2),
+       order (abc, a|bc, ab|c, ac|b, a|b|c) *)
 
 Definition W14 : N * N * N * N * N :=
   (59652328, 1, 29826157, 29826157, 14913085)%N.
@@ -261,14 +262,14 @@ Proof. by vm_compute. Qed.
     the nat-level equivalent [prestn keys5n].  Both produce the
     least-index (min-rep) canonical code of the key-restricted classes:
     for [restrict5] by [scls_prest]/[connect_rcls], for [prestn] by
-    construction; the checks against [rw_list]/[num_same]/[num_cross]
-    below validate the pipeline end-to-end. *)
+    construction; they agree provably: [prestn_eq] at the end of this
+    file (placed after the vm-checked mirrors, which do not depend on
+    the relational side). *)
 Definition restrict5 (c : seq nat) : seq nat := prest 10 5 keys10 c.
 
-(* TODO(bridge): prestn c keys5n = restrict5 c for canonical c —
-   via Part.canon_eq + canon_prest + scls_prest plus a find-minimality
-   lemma [scls (prestn c ks) i j = scls labs i j]; not needed for the
-   vm mirrors. *)
+(** [prestn_eq] below: [prestn c keys5n = restrict5 c] for canonical
+    [c]; it is proved at the end of the file (after the spec-free vm
+    mirrors) from [canon_eq] and minimality facts about [pc_min]. *)
 
 (** nat lookup (default 0), head-typed for use under N_scope *)
 Definition ithd (c : seq nat) (i : nat) : nat := nth 0%nat c i.
@@ -321,3 +322,208 @@ Proof. by vm_compute. Qed.
 
 Lemma diff_check : num_cross - num_same = num_diff.
 Proof. by vm_compute. Qed.
+
+(** ** Bridge: the computational restriction equals the Prest spec.
+    [prestn c keys5n = restrict5 c] for canonical 10-codes: both are
+    the min-rep canonical 5-code of the key-restricted classes.  The
+    work: find-minimality of [pc_min] ([pc_min_spec]/[pc_min_eq]),
+    transport of [find] over [enum 'I_n] to [iota 0 n]
+    ([find_ord_has]), then [canon_eq]. *)
+
+Fact size_keys5n : size keys5n = 5.
+Proof. by []. Qed.
+
+Fact size_labs (c : seq nat) :
+  size [seq ithd c k | k <- keys5n] = 5.
+Proof. by rewrite size_map size_keys5n. Qed.
+
+(** values of the ordinal keys are the nat keys *)
+Fact val_keys10 : map val keys10 = keys5n.
+Proof.
+have hall : all (fun k : nat => (k < 10)%nat) keys5n by vm_compute.
+rewrite /keys10 -map_comp.
+apply: map_id_in => k /(allP hall).
+by apply: inordK.
+Qed.
+
+Fact kget_val (i : 'I_5) :
+  val (@kget 10 5 keys10 (esym size_keys10) i) = nth 0%nat keys5n i.
+Proof. by rewrite SubK /kval val_keys10. Qed.
+
+(** projected label at a key position *)
+Fact nth_labs (c : seq nat) (i : nat) : (i < 5)%nat ->
+  ithd [seq ithd c k | k <- keys5n] i = nth 0%nat c (nth 0%nat keys5n i).
+Proof.
+move=> hi.
+rewrite /ithd.
+have hsz : (i < size keys5n)%nat by rewrite size_keys5n.
+by rewrite (nth_map 0%nat _ _ hsz).
+Qed.
+
+(** the i-th slot of the computational restriction *)
+Fact nth_prestn (c : seq nat) (keys : seq nat) (i : nat) :
+  (i < size keys)%nat ->
+  nth 0%nat (prestn c keys) i = pc_min [seq ithd c k | k <- keys] i.
+Proof.
+move=> hi.
+rewrite /prestn.
+have hsz : (i < size (iota 0 (size keys)))%nat by rewrite size_iota.
+rewrite (nth_map 0%nat _ _ hsz).
+by rewrite nth_iota ?add0n //.
+Qed.
+
+(** [find] over the finite ordinal enum transports to the nat iota
+    when the predicate has a witness *)
+Lemma find_ord_has (n : nat) (p' : pred 'I_n.+1) (b : pred nat) :
+  (forall j : 'I_n.+1, p' j = b j) ->
+  has b (iota 0 n.+1) ->
+  find p' (enum 'I_n.+1) = find b (iota 0 n.+1).
+Proof.
+move=> hc hb.
+have hf : (find b (iota 0 n.+1) < n.+1)%nat.
+  by rewrite has_find size_iota in hb.
+have e := nth_find 0%nat hb.
+rewrite nth_iota ?add0n in e; first exact: hf.
+apply: (@Part.find_eq _ ord0 _ _ (find b (iota 0 n.+1))).
+- by rewrite size_enum_ord; exact: ltnW hf.
+- move=> _.
+  rewrite (nth_ord_enum ord0 (Ordinal hf)).
+  by rewrite hc.
+- move=> j hj.
+  have hj1 : (j < n.+1)%nat by exact: ltn_trans hj hf.
+  rewrite (nth_ord_enum ord0 (Ordinal hj1)).
+  rewrite hc.
+  have e2 := before_find 0%nat hj.
+  rewrite nth_iota ?add0n in e2; first exact: hj1.
+  by rewrite e2.
+Qed.
+
+(** [pc_min labs i] is the least slot with i's label *)
+Lemma pc_min_spec (labs : seq nat) (i : nat) : (i < size labs)%nat ->
+  (pc_min labs i < size labs)%nat /\
+  ithd labs (pc_min labs i) = ithd labs i /\
+  (forall j, (j < pc_min labs i)%nat ->
+             (ithd labs j == ithd labs i) = false).
+Proof.
+move=> hi.
+have hsh : has (fun j => ithd labs j == ithd labs i) (iota 0 (size labs)).
+  apply/hasP; exists i.
+    by rewrite mem_iota add0n.
+  by rewrite eqxx.
+have hf : (pc_min labs i < size labs)%nat
+  by rewrite /pc_min has_find size_iota in hsh.
+split; first exact hf.
+have e := nth_find 0%nat hsh.
+rewrite nth_iota ?add0n in e; first exact hf.
+split.
+  exact: eqP e.
+move=> j hj.
+have hfj : (j < find (fun j0 => ithd labs j0 == ithd labs i)
+                    (iota 0 (size labs)))%nat by rewrite -/pc_min.
+have e2 := before_find 0%nat hfj.
+have hj5 : (j < size labs)%nat by exact: ltn_trans hfj hf.
+rewrite nth_iota ?add0n in e2; first exact hj5.
+by rewrite e2.
+Qed.
+
+(** the restricted class test reduces to label equality *)
+Lemma pc_min_eq (labs : seq nat) (i j : nat) :
+  (i < size labs)%nat -> (j < size labs)%nat ->
+  (pc_min labs i == pc_min labs j) = (ithd labs i == ithd labs j).
+Proof.
+move=> hi hj.
+have [hmi [emi bmi]] := pc_min_spec _ _ hi.
+have [hmj [emj bmj]] := pc_min_spec _ _ hj.
+case e : (ithd labs i == ithd labs j).
+- apply/eqP.
+  have e' : ithd labs i = ithd labs j by exact: eqP e.
+  have Di : pc_min labs i =
+            find (fun k => ithd labs k == ithd labs i)
+                 (iota 0 (size labs)) by [].
+  rewrite Di.
+  apply: (@Part.find_eq _ 0%nat _ _ (pc_min labs j)).
+  + by rewrite size_iota; exact: ltnW hmj.
+  + move=> _.
+    have hmji : nth 0%nat (iota 0 (size labs)) (pc_min labs j) =
+                pc_min labs j by rewrite nth_iota ?add0n //.
+    rewrite hmji.
+    by rewrite emj -e' eqxx.
+  + move=> j0 hj0.
+    have hj5 : (j0 < size labs)%nat by exact: ltn_trans hj0 hmj.
+    have hji : nth 0%nat (iota 0 (size labs)) j0 = j0
+      by rewrite nth_iota ?add0n //.
+    rewrite hji.
+    by rewrite e'; exact: bmj j0 hj0.
+- apply/negbTE; apply/negP; move/eqP => contra.
+  by rewrite -emi contra emj eqxx in e.
+Qed.
+
+(** the computational restriction is a canonical code *)
+Lemma canon_prestn (c : seq nat) : canon 5 (prestn c keys5n).
+Proof.
+split; first by rewrite /prestn size_map size_keys5n.
+move=> i.
+set labs := [seq ithd c k | k <- keys5n].
+have hi5k : (i < size keys5n)%nat by rewrite size_keys5n.
+have hil : (i < size labs)%nat by rewrite size_labs.
+have [hmi [emi bmi]] := pc_min_spec _ _ hil.
+have hmi5 : (pc_min labs i < 5)%nat by rewrite size_labs in hmi.
+have hmi5k : (pc_min labs i < size keys5n)%nat by rewrite size_keys5n.
+rewrite (nth_prestn _ _ _ hi5k).
+symmetry.
+have hwit : has (fun j : nat => scls (prestn c keys5n) i j) (iota 0 5).
+  apply/hasP; exists (i : nat).
+    by rewrite mem_iota add0n.
+  by rewrite /scls eqxx.
+have -> : find (fun j : 'I_5 => scls (prestn c keys5n) i j)
+              (enum 'I_5) =
+          find (fun j : nat => scls (prestn c keys5n) i j) (iota 0 5).
+  apply: find_ord_has; last exact: hwit.
+  by [].
+apply: (@Part.find_eq _ 0%nat _ _ (pc_min labs i)).
+- by rewrite size_iota; exact: ltnW hmi5.
+- move=> _.
+  have hmji : nth 0%nat (iota 0 5) (pc_min labs i) = pc_min labs i
+    by rewrite nth_iota ?add0n //.
+  rewrite hmji /scls.
+  rewrite (nth_prestn _ _ _ hi5k) (nth_prestn _ _ _ hmi5k).
+  by rewrite (pc_min_eq _ _ _ hil hmi) emi eqxx.
+- move=> j hj.
+  have hj5 : (j < 5)%nat by exact: ltn_trans hj hmi5.
+  have hj5k : (j < size keys5n)%nat by rewrite size_keys5n.
+  have hjl : (j < size labs)%nat by rewrite size_labs.
+  have hji : nth 0%nat (iota 0 5) j = j by rewrite nth_iota ?add0n //.
+  rewrite hji /scls.
+  rewrite (nth_prestn _ _ _ hi5k) (nth_prestn _ _ _ hj5k).
+  rewrite (pc_min_eq _ _ _ hil hjl).
+  by rewrite eq_sym; exact: bmi j hj.
+Qed.
+
+(** restricted classes agree between the two restrictions *)
+Lemma scls_prestn_prest (c : seq nat) (i j : 'I_5) :
+  canon 10 c ->
+  scls (prestn c keys5n) i j = scls (prest 10 5 keys10 c) i j.
+Proof.
+move=> hc.
+rewrite (@scls_prest 10 5 keys10 c hc (esym size_keys10) i j).
+rewrite !kget_val.
+set labs := [seq ithd c k | k <- keys5n].
+have hi5k : (i < size keys5n)%nat by rewrite size_keys5n.
+have hj5k : (j < size keys5n)%nat by rewrite size_keys5n.
+have hil : (i < size labs)%nat by rewrite size_labs.
+have hjl : (j < size labs)%nat by rewrite size_labs.
+rewrite /scls (nth_prestn _ _ _ hi5k) (nth_prestn _ _ _ hj5k).
+rewrite (pc_min_eq _ _ _ hil hjl).
+by rewrite (nth_labs _ _ (ltn_ord i)) (nth_labs _ _ (ltn_ord j)).
+Qed.
+
+Lemma prestn_eq (c : seq nat) :
+  canon 10 c -> size c = 10 ->
+  prestn c keys5n = restrict5 c.
+Proof.
+move=> hc _.
+apply: canon_eq.
+- exact: canon_prestn.
+- exact: (canon_prest _ _ _ _ hc (esym size_keys10)).
+- move=> i j; exact: scls_prestn_prest _ _ _ hc.
+Qed.
