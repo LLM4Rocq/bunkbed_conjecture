@@ -93,4 +93,66 @@ rewrite (nth_ord_enum x (Ordinal (hlt y))) (nth_ord_enum y (Ordinal (hlt y))).
 by [].
 Qed.
 
+(** extensionality: the code only depends on the connect relation *)
+Lemma c_of_rel_ext (k : nat) (r1 r2 : rel 'I_k) :
+  connect r1 =2 connect r2 -> c_of_rel k r1 = c_of_rel k r2.
+Proof.
+move=> h.
+apply: eq_map => z.
+apply: find_ext => w; exact: h.
+Qed.
+
+(** connect over the class relation of a labeling is the labeling itself *)
+Lemma connect_rcls (k : nat) (c : seq nat) :
+  forall x y : 'I_k, connect (rcls k c) x y = scls c x y.
+Proof.
+move=> x y.
+apply/idP/idP; last exact: connect1.
+move/connectP => [p hp hlast].
+elim: p x hp hlast => /=; first by move=> x _ ->; rewrite /scls.
+move=> a l ih x /andP [hxa hl] hlast.
+move: (ih a hl hlast) => h2.
+rewrite hlast in h2 |- *.
+move/eqP: hxa => e1; move/eqP: h2 => e2.
+apply/eqP. by rewrite e1 e2.
+Qed.
+
+(** nth entry of a canonical code *)
+Lemma nth_c_of_rel (k : nat) (r : rel 'I_k) (i : 'I_k) :
+  nth 0 (c_of_rel k r) i = find (connect r i) (enum 'I_k).
+Proof.
+have ltk : i < size (enum 'I_k) by rewrite size_enum_ord; exact: ltn_ord.
+rewrite /c_of_rel (nth_map i _ _ ltk) nth_ord_enum.
+by [].
+Qed.
+
+(** canonical codes: codes that are the code of their own class relation *)
+Definition canon (k : nat) (c : seq nat) : Prop :=
+  size c = k /\ 
+  forall i : 'I_k, nth 0 c i = find (fun j : 'I_k => scls c i j) (enum 'I_k).
+
+Lemma canon_c_of_rel (k : nat) (r : rel 'I_k) :
+  symmetric r -> canon k (c_of_rel k r).
+Proof.
+move=> sym.
+split; first exact: size_c_of_rel.
+move=> i.
+rewrite nth_c_of_rel.
+apply: find_ext => j.
+exact: (esym (scls_c_of_rel k r sym i j)).
+Qed.
+
+(** two canonical codes with the same classes are equal *)
+Lemma canon_eq (k : nat) (c1 c2 : seq nat) :
+  canon k c1 -> canon k c2 ->
+  (forall i j : 'I_k, scls c1 i j = scls c2 i j) -> c1 = c2.
+Proof.
+move=> [s1 e1] [s2 e2] h.
+apply: (eq_from_nth (x0 := 0)); first by rewrite s1 s2.
+move=> i; rewrite s1 => hik.
+rewrite (e1 (Ordinal hik)) (e2 (Ordinal hik)) /=.
+apply: find_ext => j; exact: (h (Ordinal hik) j).
+Qed.
+
 End BaseLemmas.
+
