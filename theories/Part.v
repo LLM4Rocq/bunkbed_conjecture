@@ -455,53 +455,48 @@ case hliM : (li == maxn lx ly) => /=.
     case: (ltnP lx ly) => hcmp.
     * have eM : maxn lx ly = ly.
         by apply/maxn_idPr; exact: ltnW hcmp.
-      have em : minn lx ly = lx.
-        by apply/minn_idPl; exact: ltnW hcmp.
-      apply/orP; right; apply/orP; right; apply/andP; split.
+      apply/orP; right; apply/andP; split.
       -- rewrite /scls -/li -/ly.
          move: hliM; rewrite eM => /eqP ->.
          by rewrite eqxx.
       -- rewrite /scls -/lx.
-         rewrite (_ : nth 0 c (Ordinal hmK) = nth 0 c (minn lx ly)) //.
-         by rewrite em hlxfix eqxx.
+         by rewrite hlxfix eqxx.
     * have eM : maxn lx ly = lx by apply/maxn_idPl.
-      have em : minn lx ly = ly by apply/minn_idPr.
-      apply/orP; right; apply/orP; left; apply/andP; split.
+      apply/orP; left; apply/orP; right; apply/andP; split.
       -- rewrite /scls -/li -/lx.
          move: hliM; rewrite eM => /eqP ->.
          by rewrite eqxx.
       -- rewrite /scls -/ly.
-         rewrite (_ : nth 0 c (Ordinal hmK) = nth 0 c (minn lx ly)) //.
-         by rewrite em hlyfix eqxx.
+         by rewrite hlyfix eqxx.
   + move=> j hj.
     have hj2 : j < k by exact: ltn_trans hj hmK.
     rewrite (nth_ord_enum i (Ordinal hj2)) /= scls_pmerge.
     have hmle : minn lx ly <= li.
       move: hliM => /eqP ->.
       exact: leq_trans (geq_minl _ _) (leq_maxl _ _).
-    have hf1 : scls c i (Ordinal hj2) = false.
+    have hf1 : scls c i j = false.
       apply/negbTE/negP => h.
-      have hlij : li <= j by exact: hminv i _ h.
+      have hlij : li <= j by exact: hminv i (Ordinal hj2) h.
       have h0 : j < j.
         exact: ltn_leq_trans hj (leq_trans hmle hlij).
       by rewrite ltnn in h0.
-    have hf2 : scls c i x && scls c (Ordinal hj2) y = false.
+    have hf2 : scls c i x && scls c j y = false.
       apply/negbTE/negP; move/andP => [_ hoy].
       have hlyj : ly <= j.
-        have hsyo : scls c y (Ordinal hj2).
+        have hsyo : scls c y j.
           move: hoy; rewrite /scls -/ly; move/eqP => e.
           by rewrite e eqxx.
-        exact: hminv y _ hsyo.
+        exact: hminv y (Ordinal hj2) hsyo.
       have h0 : j < j.
         exact: ltn_leq_trans hj (leq_trans (geq_minr lx ly) hlyj).
       by rewrite ltnn in h0.
-    have hf3 : scls c i y && scls c (Ordinal hj2) x = false.
+    have hf3 : scls c i y && scls c j x = false.
       apply/negbTE/negP; move/andP => [_ hox].
       have hlxj : lx <= j.
-        have hsxo : scls c x (Ordinal hj2).
+        have hsxo : scls c x j.
           move: hox; rewrite /scls -/lx; move/eqP => e.
           by rewrite e eqxx.
-        exact: hminv x _ hsxo.
+        exact: hminv x (Ordinal hj2) hsxo.
       have h0 : j < j.
         exact: ltn_leq_trans hj (leq_trans (geq_minl lx ly) hlxj).
       by rewrite ltnn in h0.
@@ -511,39 +506,38 @@ case hliM : (li == maxn lx ly) => /=.
   + rewrite size_enum_ord; exact: ltnW hliK.
   + move=> _.
     rewrite (nth_ord_enum i (Ordinal hliK)) /= scls_pmerge.
-    apply/orP; left.
+    apply/orP; left; apply/orP; left.
     rewrite /scls -/li.
-    rewrite (_ : nth 0 c (Ordinal hliK) = nth 0 c li) //.
     by rewrite hlifix eqxx.
   + move=> j hj.
     have hj2 : j < k by exact: ltn_trans hj hliK.
     rewrite (nth_ord_enum i (Ordinal hj2)) /= scls_pmerge.
-    have hf1 : scls c i (Ordinal hj2) = false.
+    have hf1 : scls c i j = false.
       apply/negbTE/negP => h.
-      have hlij : li <= j by exact: hminv i _ h.
+      have hlij : li <= j by exact: hminv i (Ordinal hj2) h.
       have h0 : j < j by exact: ltn_leq_trans hj hlij.
       by rewrite ltnn in h0.
-    have hf2 : scls c i x && scls c (Ordinal hj2) y = false.
+    have hf2 : scls c i x && scls c j y = false.
       apply/negbTE/negP; move/andP => [hix hoy].
       have elx : li = lx by move: hix; rewrite /scls -/li -/lx => /eqP.
       have hlyj : ly <= j.
-        have hsyo : scls c y (Ordinal hj2).
+        have hsyo : scls c y j.
           move: hoy; rewrite /scls -/ly; move/eqP => e.
           by rewrite e eqxx.
-        exact: hminv y _ hsyo.
+        exact: hminv y (Ordinal hj2) hsyo.
       rewrite elx in hj.
       have h1 : ly < lx by exact: leq_ltn_trans hlyj hj.
       have eM : maxn lx ly = lx.
         by apply/maxn_idPl; exact: ltnW h1.
       by rewrite elx eM eqxx in hliM.
-    have hf3 : scls c i y && scls c (Ordinal hj2) x = false.
+    have hf3 : scls c i y && scls c j x = false.
       apply/negbTE/negP; move/andP => [hiy hox].
       have ely : li = ly by move: hiy; rewrite /scls -/li -/ly => /eqP.
       have hlxj : lx <= j.
-        have hsxo : scls c x (Ordinal hj2).
+        have hsxo : scls c x j.
           move: hox; rewrite /scls -/lx; move/eqP => e.
           by rewrite e eqxx.
-        exact: hminv x _ hsxo.
+        exact: hminv x (Ordinal hj2) hsxo.
       rewrite ely in hj.
       have h1 : lx < ly by exact: leq_ltn_trans hlxj hj.
       have eM : maxn lx ly = ly.

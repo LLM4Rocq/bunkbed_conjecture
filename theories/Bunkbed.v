@@ -1,0 +1,193 @@
+(** * Bunkbed.v — two layers + posts; the bunkbed objective
+
+    Reduction of [count_bb] (Statement.v; the number of horizontal
+    configurations connecting (u,i) to (v,j) in the bunkbed) to a
+    function of the per-copy restricted coherence patterns, in the
+    form computed by the DP (Outer.v). *)
+
+From mathcomp Require Import boot finset fintype path.
+From Bunkbed Require Import Statement.
+From Bunkbed Require Import Perc.
+
+(** ** Splitting booleans over 'I_(2*m) along (k, b) ↔ 2k+b *)
+
+Section Split2.
+
+Variable m : nat.
+
+Lemma ltn_ord2 (k : 'I_m) (b : bool) : 2 * k + b < 2 * m.
+Proof.
+have hk := ltn_ord k.
+rewrite mulnC muln2.
+case: b.
+  rewrite addn1 mulnC muln2 -doubleS.
+  rewrite leqNgt; apply/negP => habs.
+  have hm2 : (k.+1).*2 <= m.*2 by rewrite leq_double.
+  have := ltn_leq_trans habs hm2. by rewrite ltnn.
+by rewrite addn0 mulnC muln2 ltn_double.
+Qed.
+
+(** the ordinal 2k+b *)
+Definition ord2 (k : 'I_m) (b : bool) : 'I_(2 * m) :=
+  Ordinal (ltn_ord2 k b).
+
+Lemma has_split2 (P : 'I_(2 * m) -> bool) :
+  [exists i : 'I_(2 * m), P i] =
+  [exists k : 'I_m, P (ord2 k false)] ||
+  [exists k : 'I_m, P (ord2 k true)].
+Proof.
+apply/idP/idP.
+  move=> /existsP [i hi].
+  have hi2m : (i : nat) < 2 * m := ltn_ord i.
+  have hk : (i./2)%N < m.
+    rewrite ltnNge; apply/negP => hge.
+    have hm2 : m.*2 <= (i : nat)./2.*2 by rewrite leq_double.
+    have hi3 : 2 * m <= (i : nat).
+      set J := (i : nat).
+      have m2 : 2 * m = m.*2 by rewrite mulnC muln2.
+      rewrite -(odd_double_half J) m2.
+      apply: (leq_trans hm2).
+      by rewrite (addnC (odd J)) leq_addr.
+    by rewrite leqNgt hi2m in hi3.
+  have hE : ord2 (Ordinal hk) (odd (i : nat)) = i.
+    apply: ord_inj.
+    have decomp := odd_double_half (i : nat).
+    rewrite /= mulnC muln2 addnC. exact: decomp.
+  case hb0 : (odd (i : nat)).
+    apply/orP; right. apply/existsP. exists (Ordinal hk).
+    rewrite hb0 in hE. by rewrite hE.
+  apply/orP; left. apply/existsP. exists (Ordinal hk).
+  rewrite hb0 in hE. by rewrite hE.
+move=> /orP [/existsP [k hk] | /existsP [k hk]].
+  apply/existsP. by exists (ord2 k false).
+apply/existsP. by exists (ord2 k true).
+Qed.
+
+End Split2.
+
+(** has over the full enumeration is an exists *)
+Lemma has_enum (T : finType) (P : pred T) :
+  has (fun i => P i) (enum T) = [exists i, P i].
+Proof.
+apply/hasP/existsP => [[x [_ px]] | [x px]].
+  by exists x.
+by exists x => //; apply: mem_enum.
+Qed.
+
+(** ** The horizontal edge list of the bunkbed *)
+
+Section Horiz.
+
+Variable n : nat.  (* base vertex count *)
+Variable E : ngraph.
+
+Lemma size_horiz : size (horiz_of E) = 2 * size E.
+Proof.
+rewrite /horiz_of. elim: E => //= e E2 ->.
+by rewrite [in X in X = _]mulnC muln2 [in X in _ = X]mulnC muln2 doubleS.
+Qed.
+
+(** pure-nat variant of [nth_horiz] (induction over the edge list) *)
+Lemma nth_horiz_aux (E' : ngraph) (k : nat) (b : bool) (hk : k < size E') :
+  nth (0,0) (horiz_of E') (2 * k + b) =
+  (enc (nth (0,0) E' k).1 b, enc (nth (0,0) E' k).2 b).
+Proof.
+move: b k hk.
+elim: E' => [|e E2 IH] //=.
+  move=> b2 k.
+  case: k => [|k'].
+    case: e => [u v]. move=> _. by case: b2.
+  move=> hk'.
+  have hk2 : k' < size E2 by rewrite ltnS in hk'.
+  have ar : 2 * k'.+1 + b2 = (2 * k' + b2).+2.
+    by rewrite (mulnC 2 k'.+1) muln2 doubleS [in X in _ = X]mulnC muln2.
+  rewrite ar.
+  rewrite {1}/horiz_of /= /=.
+  rewrite (IH b2 k' hk2).
+  by rewrite /=.
+Qed.
+
+Lemma ltn_hord2 (k : 'I_(size E)) (b : bool) :
+  2 * k + b < size (horiz_of E).
+Proof. rewrite size_horiz. exact: ltn_ord2. Qed.
+
+(** the ordinal at position (k, b) of the horizontal edge list *)
+Definition hord2 (k : 'I_(size E)) (b : bool) : 'I_(size (horiz_of E)) :=
+  Ordinal (ltn_hord2 k b).
+
+Lemma val_hord2 (k : 'I_(size E)) (b : bool) : (hord2 k b : nat) = 2 * k + b.
+Proof. by []. Qed.
+
+Lemma nth_horiz (k : 'I_(size E)) (b : bool) :
+  nth (0,0) (horiz_of E) (hord2 k b) =
+  (enc (nth (0,0) E k).1 b, enc (nth (0,0) E k).2 b).
+Proof.
+rewrite val_hord2. exact: nth_horiz_aux (ltn_ord k).
+Qed.
+
+(** edge subsets of copy b of the bunkbed *)
+Definition copyset (S : {set 'I_(size (horiz_of E))}) (b : bool)
+  : {set 'I_(size E)} :=
+  [set k : 'I_(size E) | hord2 k b \in S].
+
+(** adjacency using the edges of copy b selected by Sb *)
+Definition adj_copy (b : bool) (Sb : {set 'I_(size E)}) : rel 'I_(2 * n) :=
+  [rel x y | has (fun k : 'I_(size E) =>
+      (k \in Sb) &&
+      @edge_has (2*n) (enc (nth (0,0) E k).1 b, enc (nth (0,0) E k).2 b)
+      x y)
+    (enum 'I_(size E))].
+
+(** worthiness lemma: the (k,b) point as seen from 'I_(2 * size E) *)
+Lemma hord2_ord2_cast (k : 'I_(size E)) (b : bool) :
+  cast_ord (esym size_horiz) (ord2 (size E) k b) = hord2 k b.
+Proof. apply: ord_inj. by []. Qed.
+
+Lemma exists_cast (n1 n2 : nat) (e : n1 = n2) (P : 'I_n1 -> bool) :
+  [exists i : 'I_n1, P i] = [exists j : 'I_n2, P (cast_ord (esym e) j)].
+Proof.
+apply/existsP/existsP => [[i hi] | [j hj]].
+  exists (cast_ord e i). by rewrite cast_ordK.
+by exists (cast_ord (esym e) j).
+Qed.
+
+Lemma has_hsplit (P : 'I_(size (horiz_of E)) -> bool) :
+  [exists i : 'I_(size (horiz_of E)), P i] =
+  [exists k : 'I_(size E), P (hord2 k false)] ||
+  [exists k : 'I_(size E), P (hord2 k true)].
+Proof.
+rewrite (exists_cast _ _ size_horiz P).
+rewrite (has_split2 (size E) (fun j => P (cast_ord (esym size_horiz) j))).
+congr (_ || _); apply: eq_existsb => k; by rewrite hord2_ord2_cast.
+Qed.
+
+Lemma adj_bb_split (T : seq nat) (S : {set 'I_(size (horiz_of E))})
+      (x y : 'I_(2 * n)) :
+  adj_bb n E T S x y =
+  adj_copy false (copyset S false) x y ||
+  adj_copy true (copyset S true) x y ||
+  has (fun p => @edge_has (2*n) p x y) (posts_of T).
+Proof.
+rewrite /adj_bb /= has_enum.
+set QA := (fun i : 'I_(size (horiz_of E)) =>
+             (i \in S) && @edge_has (2*n) (nth (0,0) (horiz_of E) i) x y).
+have Kb (b : bool) :
+    [exists k : 'I_(size E), QA (hord2 k b)] =
+    adj_copy b (copyset S b) x y.
+  have pt (k : 'I_(size E)) : QA (hord2 k b) =
+    ((k \in copyset S b) &&
+     @edge_has (2*n) (enc (nth (0,0) E k).1 b, enc (nth (0,0) E k).2 b)
+     x y).
+    by rewrite /QA nth_horiz /copyset inE.
+  rewrite /adj_copy /= has_enum.
+  apply/idP/idP; move=> /existsP [k hk2]; apply/existsP; exists k.
+    by rewrite pt in hk2.
+  by rewrite -pt in hk2.
+rewrite (has_hsplit QA).
+congr (_ || _).
+  congr (_ || _).
+  exact: Kb false.
+exact: Kb true.
+Qed.
+
+End Horiz.
