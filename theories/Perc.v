@@ -297,6 +297,85 @@ Qed.
 
 End SummCompress.
 
+(** ** Twin compression: replace BOTH pieces by summaries *)
+
+Section SummCompress2.
+
+Variable n : nat.
+Variable W : pred 'I_n.
+Variable R0 R1 : rel 'I_n.
+Variable I0 I1 : pred 'I_n.
+
+Hypothesis R0V : forall u v, R0 u v -> (W u || I0 u) && (W v || I0 v).
+Hypothesis R1V : forall u v, R1 u v -> (W u || I1 u) && (W v || I1 v).
+Hypothesis dWI0 : forall u, W u -> I0 u = false.
+Hypothesis dWI1 : forall u, W u -> I1 u = false.
+Hypothesis dI01 : forall u, I0 u -> I1 u = false.
+
+(** a summary only involves outer vertices *)
+Lemma SummW (a b : 'I_n) :
+  Summ n W R0 a b -> W a && W b.
+Proof.
+move=> h. move/andP: h => [/andP [hwa hwb] _].
+by rewrite hwa hwb.
+Qed.
+
+(** connect through the union with the empty relation *)
+Lemma connect_sunion_empty (r : rel 'I_n) (u v : 'I_n) :
+  connect (sunion r [rel _ _ | false]) u v = connect r u v.
+Proof.
+apply: eq_connect => a b. by rewrite /sunion /= orbF.
+Qed.
+
+(** connect between outer vertices through a summary equals connect
+    through the original relation *)
+Lemma connect_SummW (u v : 'I_n) :
+  W u -> W v ->
+  connect (Summ n W R0) u v = connect R0 u v.
+Proof.
+move=> hu hv.
+have R1Ve : forall x y : 'I_n, [rel _ _ | false] x y ->
+  (W x || xpred0 x) && (W y || xpred0 y) by [].
+have dWI1e : forall x, W x -> xpred0 x = false by [].
+have dI01e : forall x, I0 x -> xpred0 x = false by [].
+have h2 := @summ_compress n W R0 [rel _ _ | false] I0 xpred0
+             R0V R1Ve dWI1e dI01e u v hu hv.
+rewrite -(connect_sunion_empty (Summ n W R0) u v) -h2.
+exact: connect_sunion_empty.
+Qed.
+
+(** summarize BOTH sides: connectivity between outer vertices of the
+    union equals connectivity of the summaries *)
+Lemma summ_compress2 (u v : 'I_n) :
+  W u -> W v ->
+  connect (sunion R0 R1) u v =
+  connect (sunion (Summ n W R0) (Summ n W R1)) u v.
+Proof.
+move=> hu hv.
+have hA : connect (sunion R0 R1) u v =
+          connect (sunion (Summ n W R0) R1) u v.
+  exact: (@summ_compress n W R0 R1 I0 I1 R0V R1V dWI1 dI01 u v hu hv).
+have hB : connect (sunion (Summ n W R0) R1) u v =
+          connect (sunion R1 (Summ n W R0)) u v.
+  apply: eq_connect => a b. exact: sunionC.
+have R1Ve : forall x y : 'I_n, Summ n W R0 x y ->
+  (W x || xpred0 x) && (W y || xpred0 y).
+  move=> x y hs. move/andP: (SummW _ _ hs) => [-> ->].
+  by rewrite !orTb.
+have dWI1e : forall x, W x -> xpred0 x = false by [].
+have dI01e : forall x, I1 x -> xpred0 x = false by [].
+have hC : connect (sunion R1 (Summ n W R0)) u v =
+          connect (sunion (Summ n W R1) (Summ n W R0)) u v.
+  exact: (@summ_compress n W R1 (Summ n W R0) I1 xpred0
+           R1V R1Ve dWI1e dI01e u v hu hv).
+have hD : connect (sunion (Summ n W R1) (Summ n W R0)) u v =
+          connect (sunion (Summ n W R0) (Summ n W R1)) u v.
+  apply: eq_connect => a b. exact: sunionC.
+by rewrite hA hB hC hD.
+Qed.
+
+End SummCompress2.
+
 (** ** Reindexing onto the outer vertex type *)
 
 Section Reindex.
