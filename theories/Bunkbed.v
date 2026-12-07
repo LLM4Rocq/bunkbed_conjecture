@@ -423,6 +423,116 @@ Qed.
 
 End CopyLift.
 
+(** ** Connectivity of a lifted relation *)
+
+Section BConnect.
+
+Variable m : nat.
+
+(** a bunkbed vertex is the (half, parity) pair *)
+Lemma ord2_half (b : bool) (w : 'I_(2 * m)) :
+  b = odd w -> ord2 m (half_ord m w) b = w.
+Proof.
+move=> hb. apply: ord_inj. by rewrite /= mul2n addnC hb odd_double_half.
+Qed.
+
+(** paths in copy b project to paths in the base *)
+Lemma connect_blift_fwd (b : bool) (r : rel 'I_m)
+      (x : 'I_(2 * m)) (p : seq 'I_(2 * m)) :
+  b = odd x ->
+  path (blift m b r) x p ->
+  path r (half_ord m x) (map (half_ord m) p)
+  /\ (forall z, z \in x :: p -> b = odd z).
+Proof.
+move: x. elim: p => [|z p IHp] x hb hp //=.
+  split. by [].
+  by move=> z0; rewrite mem_seq1 => /eqP ->.
+move/andP: hp => [hbz hpp].
+simpl in hpp.
+rewrite /blift /= in hbz.
+move: hbz => /andP [hbz2 hrr]. move: hbz2 => /andP [hbx2 hzb].
+have hzbe : b = odd z by apply/eqP.
+have [hpath hall] := IHp z hzbe hpp.
+split.
+  by rewrite /= hrr hpath.
+move=> z0. rewrite in_cons => /orP [/eqP -> | hin].
+  exact: hb.
+exact: (hall _ hin).
+Qed.
+
+(** paths in the base lift to paths in copy b *)
+Lemma connect_blift_bwd (b : bool) (r : rel 'I_m)
+      (x y : 'I_m) (p : seq 'I_m) :
+  path r x p ->
+  path (blift m b r) (ord2 m x b)
+      [seq ord2 m z b | z <- p].
+Proof.
+move: x. elim: p => [|z p IHp] x hp //=.
+move/andP: hp => [hxz hpp].
+rewrite /blift /= !odd_enc !half_ord_ord2 !eqxx hxz /=.
+exact: IHp z hpp.
+Qed.
+
+(** connectivity of a copy-lifted relation on 'I_(2*m) *)
+Lemma connect_blift (b : bool) (r : rel 'I_m) (x y : 'I_(2 * m)) :
+  connect (blift m b r) x y =
+  ((b == odd x) && (b == odd y) && connect r (half_ord m x) (half_ord m y))
+  || (~~ ((b == odd x) && (b == odd y)) && (x == y)).
+Proof.
+case hx : (b == odd x); case hy : (b == odd y) => /=.
+- (* both in copy b *)
+  apply/idP/idP.
+    case/connectP => [p hp ->].
+    have hbx : b = odd x by apply/eqP.
+    have [hpath hall] := connect_blift_fwd b r x p hbx hp.
+    rewrite orbF.
+    apply/connectP. exists [seq half_ord m i | i <- p] => //=.
+    by rewrite last_map.
+  move=> /orP [/connectP [p hp hlast] | //].
+  apply/connectP.
+  have hbx : b = odd x by apply/eqP.
+  have hby : b = odd y by apply/eqP.
+  have e1 : x = ord2 m (half_ord m x) b.
+    apply: esym. exact: ord2_half hbx.
+  have e2 : y = ord2 m (half_ord m y) b.
+    apply: esym. exact: ord2_half hby.
+  exists [seq ord2 m z b | z <- p].
+    rewrite e1.
+    exact: (connect_blift_bwd b r (half_ord m x) (half_ord m y) p hp).
+  rewrite e1 (last_map (fun z => ord2 m z b) p (half_ord m x)) -hlast.
+  exact: e2.
+- (* x in copy b, y not *)
+  have hnc : ~~ connect (blift m b r) x y.
+    apply/negP => /connectP [p hp hyl].
+    have hbx : b = odd x by apply/eqP.
+    have [hpath hall] := connect_blift_fwd b r x p hbx hp.
+    have hlm := hall (last x p) (mem_last _ _).
+    have hyb : b = odd y by rewrite hyl.
+    move/eqP: hyb => hyb2. by rewrite hyb2 in hy.
+  have hne : ~~ (x == y).
+    apply/negP => /eqP hxy. rewrite -hxy in hy. by rewrite hx in hy.
+  by rewrite (negbTE hnc) (negbTE hne).
+- (* x not in copy b, y in copy b *)
+  have hnc : ~~ connect (blift m b r) x y.
+    apply/negP => /connectP [p hp hyl].
+    case: p hp hyl => [|z p hp hyl] /=.
+      move=> _ hyl. rewrite hyl in hy. by rewrite hx in hy.
+    move/andP: hp => [hbz _]. rewrite /blift /= hx in hbz. by [].
+  have hne : ~~ (x == y).
+    apply/negP => /eqP hxy. rewrite -hxy in hy. by rewrite hx in hy.
+  by rewrite (negbTE hnc) (negbTE hne).
+- (* neither in copy b *)
+  apply/idP/idP.
+    case/connectP => [p hp hyl].
+    case: p hp hyl => [|z p hp hyl] /=.
+      move=> _ hyl. rewrite hyl. exact: eqxx.
+    move/andP: hp => [hbz _]. rewrite /blift /= in hbz.
+    move: hbz => /andP [hxb _]. rewrite hx in hxb. by [].
+  case/eqP => ->. apply/connectP. by exists [::].
+Qed.
+
+End BConnect.
+
 (** ** Posts as a union of pair relations *)
 
 Section BBposts.
