@@ -565,3 +565,128 @@ apply: canon_eq.
   by rewrite (@connect_symmetric _ _ sym Y j)
              (@connect_symmetric _ _ sym X j).
 Qed.
+
+(** ** Restriction of a partition code to a subset of keys *)
+
+Section Restriction.
+
+(** nat value of the i-th key (total: no ordinal default needed) *)
+Definition kval (k : nat) (keys : seq 'I_k) (i : nat) : nat :=
+  nth 0 (map val keys) i.
+
+Lemma kval_lt (k : nat) (keys : seq 'I_k) (i : nat) :
+  i < size keys -> kval k keys i < k.
+Proof.
+move=> hi.
+have hi' : i < size (map val keys) by rewrite size_map.
+have hm := mem_nth 0 hi'.
+rewrite /kval.
+by move/mapP: hm => [u _ ->]; exact: ltn_ord.
+Qed.
+
+Lemma key_bnd (k k' : nat) (keys : seq 'I_k) :
+  k' = size keys -> forall i : 'I_k', i < size keys.
+Proof. by move=> hk' i; rewrite -hk'; exact: ltn_ord. Qed.
+
+(** the i-th key as an ordinal, given the size hypothesis *)
+Definition kget (k k' : nat) (keys : seq 'I_k) (hk' : k' = size keys)
+  (i : 'I_k') : 'I_k :=
+  Sub (kval k keys i) (kval_lt _ _ _ (key_bnd _ _ _ hk' i)).
+Arguments kget {k k'} keys hk' i.
+
+(** key-restricted relation: connect r through the key images;
+    out-of-range indices (absent when k' = size keys) fall back to
+    a diagonal edge so that the relation stays reflexive there *)
+Definition rel_rest (k k' : nat) (keys : seq 'I_k) (r : rel 'I_k)
+  : rel 'I_k' :=
+  [rel i j : 'I_k' |
+   match insub (kval k keys i), insub (kval k keys j) with
+   | Some u, Some v => connect r u v
+   | _, _ => i == j
+   end].
+
+(** on-range behavior of the restricted relation *)
+Lemma rel_restE (k k' : nat) (keys : seq 'I_k) (r : rel 'I_k)
+  (hk' : k' = size keys) (i j : 'I_k') :
+  rel_rest k k' keys r i j = connect r (kget keys hk' i) (kget keys hk' j).
+Proof.
+rewrite /rel_rest /= /kget.
+rewrite (insubT (fun m : nat => m < k)
+                (kval_lt _ _ _ (key_bnd _ _ _ hk' i))).
+rewrite (insubT (fun m : nat => m < k)
+                (kval_lt _ _ _ (key_bnd _ _ _ hk' j))).
+by [].
+Qed.
+
+Lemma rel_rest_sym (k k' : nat) (keys : seq 'I_k) (r : rel 'I_k)
+  (hk' : k' = size keys) :
+  symmetric r -> symmetric (rel_rest k k' keys r).
+Proof.
+move=> sym i j.
+by rewrite !rel_restE (@connect_symmetric _ _ sym).
+Qed.
+
+(** connect of the restricted relation collapses to connect r *)
+Lemma connect_rel_rest (k k' : nat) (keys : seq 'I_k) (r : rel 'I_k)
+  (hk' : k' = size keys) (i j : 'I_k') :
+  connect (rel_rest k k' keys r) i j =
+  connect r (kget keys hk' i) (kget keys hk' j).
+Proof.
+apply/idP/idP; last first.
+  move=> h. apply: connect1. by rewrite rel_restE.
+move/connectP => [p hp hlast].
+elim: p i hp hlast => /=.
+  move=> a _ ->. exact: connect0.
+move=> a l ih b /andP [hba hl] hlast.
+rewrite rel_restE in hba.
+exact: (connect_trans hba (ih a hl hlast)).
+Qed.
+
+Lemma rcls_sym (k : nat) (c : seq nat) : symmetric (rcls k c).
+Proof. by move=> i j; rewrite /rcls /= /scls eq_sym. Qed.
+
+(** re-canonicalized restriction of a code to the key positions *)
+Definition prest (k k' : nat) (keys : seq 'I_k) (c : seq nat)
+  : seq nat :=
+  c_of_rel k' (rel_rest k k' keys (rcls k c)).
+
+Lemma canon_prest (k k' : nat) (keys : seq 'I_k) (c : seq nat) :
+  canon k c -> k' = size keys -> canon k' (prest k k' keys c).
+Proof.
+move=> _ hk'.
+exact: (canon_c_of_rel _ _ (rel_rest_sym _ _ _ _ hk' (rcls_sym _ _))).
+Qed.
+
+(** classes of the restriction = classes restricted to the keys *)
+Lemma scls_prest (k k' : nat) (keys : seq 'I_k) (c : seq nat) :
+  canon k c -> forall (hk' : k' = size keys) (i j : 'I_k'),
+  scls (prest k k' keys c) i j =
+  scls c (kget keys hk' i) (kget keys hk' j).
+Proof.
+move=> _ hk' i j.
+rewrite /prest
+  (scls_c_of_rel _ _ (rel_rest_sym _ _ _ _ hk' (rcls_sym _ _)) i j)
+  (connect_rel_rest _ _ _ _ hk' i j).
+exact: (connect_rcls _ _ _ _).
+Qed.
+
+(** restriction commutes with c_of_rel *)
+Lemma prest_c_of_rel (k k' : nat) (keys : seq 'I_k) (r : rel 'I_k) :
+  symmetric r -> k' = size keys ->
+  prest k k' keys (c_of_rel k r) = c_of_rel k' (rel_rest k k' keys r).
+Proof.
+move=> sym hk'.
+have sym2 : symmetric (rel_rest k k' keys r).
+  exact: (rel_rest_sym _ _ _ _ hk' sym).
+apply: canon_eq.
+- exact: (canon_prest _ _ _ _ (canon_c_of_rel _ _ sym) hk').
+- exact: (canon_c_of_rel _ _ sym2).
+- move=> i j.
+  rewrite (scls_prest _ _ _ _ (canon_c_of_rel _ _ sym) hk' i j).
+  rewrite (scls_c_of_rel _ _ sym).
+  rewrite (scls_c_of_rel _ _ sym2 i j).
+  rewrite (connect_rel_rest _ _ _ _ hk' i j).
+  by [].
+Qed.
+
+End Restriction.
