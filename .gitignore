@@ -9,3 +9,6 @@ theories/rocq_mcp_cache_*.v
 vendor/
 rocq_mcp_cache_*.v
 _sanity_check.py
+rocq_mcp_cache_*.v
+.nia.cache
+*.aux

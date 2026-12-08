@@ -1,0 +1,9 @@
+{
+  "challenge": "theories/Challenge.v",
+  "solution": "theories/Solution.v",
+  "theorem_names": ["bunkbed_counterexample"],
+  "permitted_axioms": [],
+  "axiom_policy": "listed",
+  "rocqchk": true,
+  "sandbox": "auto"
+}
