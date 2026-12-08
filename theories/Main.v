@@ -17,7 +17,7 @@
 
 From mathcomp Require Import boot finset fintype path ssralg ssrnum rat.
 From Bunkbed Require Import Statement.
-From Bunkbed Require Import Sanity.
+
 From Bunkbed Require Import Outer.
 From Bunkbed Require Import GadgetS.
 From Bunkbed Require Import Glue.
@@ -30,7 +30,7 @@ Import Num.Theory.
 
 Local Open Scope nat_scope.
 
-(** to_nat is strictly monotone (used to avoid computing ~10^77-digit
+(** to_nat is strictly monotone (the two counts are 98-digit
     nats; all numerics stay in bignum N at the leaves) *)
 Lemma N2Nat_lt (a b : N) : (a < b)%N -> (N.to_nat a < N.to_nat b).
 Proof.

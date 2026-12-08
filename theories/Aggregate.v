@@ -75,13 +75,6 @@ move/ltP/(proj2 (PeanoNat.Nat.compare_lt_iff a b)) => hab.
 by rewrite /N.lt -Nat2N.inj_compare.
 Qed.
 
-Lemma of_nat_le_mono (a b : nat) : (a <= b) -> (N.of_nat a <= N.of_nat b)%N.
-Proof.
-move=> hab. case: (eqVneq a b) => [->|hne]; first exact: N.le_refl.
-have hlt : a < b by rewrite ltn_neqAle hne andTb.
-exact: N.lt_le_incl (of_nat_lt_mono _ _ hlt).
-Qed.
-
 Lemma N2N_sum (I : Type) (r : seq I) (P : pred I) (F : I -> nat) :
   N.of_nat (\sum_(i <- r | P i) F i) =
   \big[N.add/0%N]_(i <- r | P i) N.of_nat (F i).
@@ -137,17 +130,6 @@ apply/(iffP andP) => h; case: h.
 - move=> [/eqP hs hf]. split => // i. exact: (eqP (forallP hf i)).
 - move=> [hs hf]. split; first exact/eqP.
   apply/forallP => i. exact/eqP/(hf i).
-Qed.
-
-Lemma seq_nth_enum (k : nat) (c : seq nat) :
-  size c = k -> [seq nth 0 c i | i : 'I_k] = c.
-Proof.
-move=> hs.
-apply: (@eq_from_nth _ 0); first by rewrite size_map size_enum_ord hs.
-move=> j hj. rewrite size_map size_enum_ord in hj.
-have hs2 : j < size (enum 'I_k) by rewrite size_enum_ord.
-rewrite (nth_map (Ordinal hj) 0 (fun i : 'I_k => nth 0 c i) hs2).
-by rewrite (nth_ord_enum (Ordinal hj) (Ordinal hj)).
 Qed.
 
 Lemma seq_nth_iota (k : nat) (c : seq nat) :
@@ -237,10 +219,6 @@ Lemma cd_op (k : nat) (x y : Ck k) : (x == y) = (cd x == cd y).
 Proof. by apply/eqP/eqP => [-> //|cdh]; exact: (cd_inj k _ _ cdh). Qed.
 
 Arguments cd_op {k} x y.
-
-Lemma cpk_eq (k : nat) (c : seq nat) (hc : canon k c) (x : Ck k) :
-  (cpk k c hc == x) = (c == cd x).
-Proof. by rewrite (cd_op (cpk k c hc) x) cd_cpk. Qed.
 
 (** ** Key encoding: positivity and injectivity on canonical codes *)
 
@@ -361,14 +339,6 @@ elim: t b => [|l IHl o r IHr] b /=; first by [].
 rewrite !foldl_cat. case: o => [v|] /=; by rewrite IHl IHr.
 Qed.
 
-Lemma foldlN_big (V : Type) (l : seq V) (χ : V -> N) (z : N) :
-  foldl (fun a v => (a + χ v)%N) z l =
-  (z + \big[N.add/0%N]_(v <- l) χ v)%N.
-Proof.
-elim: l z => [|x l IH] z /=; first by rewrite big_nil N.add_0_r.
-rewrite big_cons (IH _). nia.
-Qed.
-
 Lemma flatT_setLeaf (V : Type) (j : positive) (v0 : V) :
   flatT (PTree.set PTree.Leaf j v0) = [:: v0].
 Proof. by elim: j => [j IH|j IH|] //=; rewrite IH ?cats0. Qed.
@@ -434,18 +404,6 @@ Qed.
 Definition foldψ (ψ : seq nat -> N) (t : table) : N :=
   \big[N.add/0%N]_(v <- flatT t) (ψ v.1 * v.2)%N.
 
-Lemma foldψ_flatT (ψ : seq nat -> N) (t : table) :
-  foldψ ψ t = \big[N.add/0%N]_(v <- flatT t) (ψ v.1 * v.2)%N.
-Proof. by []. Qed.
-
-Lemma foldψ_ext (t : table) (ψ1 ψ2 : seq nat -> N) :
-  (forall v, v \in flatT t -> ψ1 v.1 = ψ2 v.1) ->
-  foldψ ψ1 t = foldψ ψ2 t.
-Proof.
-move=> h. rewrite /foldψ !big_seq. apply: eq_bigr => v hv.
-by rewrite (h v hv).
-Qed.
-
 (** the foldψ-value of a canonical code *)
 Definition vval (t : table) (c : seq nat) : N :=
   foldψ (fun q => if q == c then 1%N else 0%N) t.
@@ -456,14 +414,6 @@ Lemma vval_flatT (t : table) (c : seq nat) :
 Proof.
 rewrite /vval /foldψ big_seq [in RHS]big_seq.
 apply: eq_bigr => v hv. by case: (v.1 == c); rewrite ?N.mul_1_l ?N.mul_0_l.
-Qed.
-
-(** off-support codes have zero value *)
-Lemma vval0 (t : table) (c : seq nat) :
-  (forall v, v \in flatT t -> v.1 != c) -> vval t c = 0%N.
-Proof.
-move=> h. rewrite vval_flatT big_seq.
-apply: big1 => v hv. by rewrite (negbTE (h v hv)).
 Qed.
 
 (** accounting for a set-node (subtraction-free) *)
@@ -701,9 +651,6 @@ Definition ftG82 : ftree :=
   (FNode (FLeaf 6 3 7 46 (inord 3))
   (FNode (FLeaf 8 2 5 58 (inord 4))
         (FLeaf 8 7 9 70 (inord 5)))))).
-
-Lemma etree_ftG82 : etree_of ftG82 = tG82.
-Proof. by []. Qed.
 
 (** the dynamic program folded over a fan tree *)
 Fixpoint wzseq (t : ftree) (t0 : table) : table :=

@@ -1,9 +1,12 @@
 (** * Bunkbed.v — two layers + posts; the bunkbed objective
 
-    Reduction of [count_bb] (Statement.v; the number of horizontal
-    configurations connecting (u,i) to (v,j) in the bunkbed) to a
-    function of the per-copy restricted coherence patterns, in the
-    form computed by the DP (Outer.v). *)
+    Two-copy bunkbed infrastructure: the (k, b) ↔ 2k+b encoding of
+    horizontal-edge positions, the pair bijection [card_pair],
+    copy lifting of adjacency and connectivity ([blift],
+    [adj_copy_blift], [connect_blift]) and the always-retained
+    posts.  The reduction of [count_bb] (Statement.v) to the DP's
+    restricted per-copy codes is built on this in Score.v and
+    Aggregate.v. *)
 
 From mathcomp Require Import boot finset fintype path.
 From Bunkbed Require Import Statement.

@@ -33,12 +33,12 @@ gadget G_14 of Lemma 4.1) violates the bunkbed inequality at p = 1/2.
   ab|c = ac|b = 29826157, a|b|c = 14913085. Sum = 2^27. (Matches the
   closed forms of Lemmas 5.1-5.3.)
 * Single-layer totals: 2^162 (162 edges of G82).
-* N_same  = #configs with u1_0 <-> u10_0 =
+* N_same  (98 digits) = #configs with u1_0 <-> u10_0 =
   14338618931856577717562832090209288500494566471890660882024612544451828239420648759937345337554592
-* N_cross = #configs with u1_0 <-> u10_1 =
+* N_cross (98 digits) = #configs with u1_0 <-> u10_1 =
   14338618931856577717562832090209288500494566473487998509172155267799513291159301135419470063068025
 * diff = 1597337627147542723347685051738652375482124725513433 > 0
-  (gap prob ~ 4.67e-47, consistent with paper's ~1e-47 claim).
+  (52 digits; gap prob ~ 4.67e-47, consistent with paper's ~1e-47 claim).
 
 ## Endgame assembly (decision)
 
@@ -50,14 +50,14 @@ So at the end:
 1. Main.v contains `Theorem bunkbed_counterexample : <verbatim statement
    of Statement.v, checked byte-identical>` proved from
    `bunkbed_main Aggregate.agg_dst0 Aggregate.agg_dst1` (both delivered by
-   Aggregate.v), closing Section Aggregate.
+   Aggregate.v), closing Aggregate.v's data section (`AssumedData`).
 2. Statement.v's trailing `Proof. Admitted.` block is replaced by a short
    comment pointing to Main.v (statement text lives verbatim in Main.v;
    Statement.v keeps every definition byte-identical).  Rationale recorded
    here per INITIAL_PROMPT's transparency rule.
 3. Audit: every file compiles; no Admitted/admit/Axiom/Parameter;
-   `Print Assumptions bunker`= "Closed under the global context" on
-   Main.bunkbed_counterexample.
+   `Print Assumptions Bunkbed.Main.bunkbed_counterexample` =
+   "Closed under the global context".
 
 ## Proof plan (files)
 
@@ -97,7 +97,7 @@ Rocq 9.3.0), and committed; the from-scratch DAG build is clean:
   GadgetS.v, Gadget.v (fan G14 masses 59652328/1/29826157/29826157/
   14913085 + total 2^27), Outer.v (DP + score + prestn_eq), Score.v
   (connect-to-code bridge), Aggregate.v (counting crown:
-  `agg_dst0/agg_dst1`, 142 decls), Glue.v (placement masses +
+  `agg_dst0/agg_dst1`, 111 lemmas), Glue.v (placement masses +
   istate alignment), Glue2.v (rconsist: DP fold-code = copy clique
   code), Main.v (assembly).
 
@@ -180,10 +180,12 @@ certificate-free (kernel `vm_compute`).  A pure-kernel sanity battery
 `size_restrict_dp` = 47, `restrict_total` = 2^162.
 
 **Costs (measured, this machine).**  Full from-scratch rebuild of the
-16-file tree: **296 s** (Gadget.v ≈ 113 s and Aggregate.v ≈ 110 s
-dominate; the single outer-DP VM run in `Outer.score_check` is
-sub-second; Main.v's `hN` DP evaluation ≈ 1 s).  Number of large
-literals in source: 2 (both kernel-produced).
+17-file tree: **296 s ≈ 5 min** (Gadget.v ≈ 113 s and Aggregate.v
+≈ 110 s dominate — each `vm_compute`-style proof is re-paid at `Qed`;
+the full outer DP chain runs ≈ 0.1–0.35 s per kernel-VM run, the single
+outer-DP VM run in `Outer.score_check` is sub-second, and Main.v's
+`hN` DP evaluation ≈ 1 s).  Number of large literals in source: 2
+(both kernel-produced).
 
 **Audit surface: identical.**  The trusted base is unchanged: the Rocq
 kernel (including its bytecode VM) + mathcomp + the reader's own reading
@@ -196,9 +198,40 @@ above: the 98-digit literals there are exactly what
 `Eval vm_compute in score restrict_dp.` prints, so the numbers are
 kernel evaluation results, inspectable by any auditor.
 
-**Measured costs (this machine).**  Full DP chain ≈ 0.1–0.35 s per
-kernel-VM run; `Gadget.v` rebuild ≈ 113 s (dominates — each `vm_compute`
-is re-paid at `Qed`); whole tree from scratch ≈ 2–3 min.
-
 **No statement text changed.**  `Main.bunkbed_counterexample` is
 byte-identical to its pre-refactor form; `Statement.v` was not touched.
+
+## Post-cleanup performance work (dseq13E bundling)
+
+Two ways to cut Gadget.v's ~113 s were tried; the outcome is a general
+lesson about fast-representation computation in the kernel VM.
+
+**Try 1 (rejected): an N-typed sibling DP.**  `dstepN`/`dseqN`
+mirroring the nat chain DP over bignum `N`, with the pointwise bridge
+`N.to_nat (nth 0%N (dseqN m) s) = nth 0 (dseq m) s`.  The DP itself
+runs sub-second in the VM and the bridge proof works (slot induction,
+`dseqN_S`/`dseq_S` congruences, `N2Nat.inj_add` transport with the
+addition tree written in exactly the unrolled literal-multiplication
+shape).  **Why it cannot pay off here:** `N.to_nat 59652328` has to
+*construct the 60-million-constructor unary numeral* — plain
+conversion during rewrite/exact type-checking blew the 4 GB heap.
+The N-detour only pays when the *output lives in N* (as in Outer.v's
+DP); when the trusted statement must print a nat cardinal, the bridge
+itself rebuilds exactly the unary cost it was meant to avoid.
+(Reviewer remark partially credited: fast representation + linking
+lemma is the right *method*; its applicability boundary is the output
+type.)
+
+**Try 2 (applied): bundled evaluation.**  A single
+`dseq13E : dseq 13 = [:: 59652328; 1; 29826157; 29826157; 14913085]`
+proved by one kernel-VM run, written in boolean-equality form
+(`apply/eqP. by vm_compute.`) so the multi-megaconstructor unary term
+never leaves the VM for proof readback; the five `fan_mass*` lemmas
+then just `rewrite dseq13E`.  Gadget.v: **113 s → 32 s**, whole tree:
+**296 s → ~215 s**.
+
+Also from the round: 16 grep-verified dead lemmas removed
+(Aggregate.v ×8, Score.v ×8 — cf. `audit/AUD8-Crown.md`), the unused
+Sanity import in Main.v dropped, Score.v `proto_dp.v` ghost
+references fixed, Main.v "~10^77-digit" comment corrected (98-digit
+counts), Outer.v prestn_eq note de-mirrored.

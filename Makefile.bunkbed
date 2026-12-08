@@ -6,7 +6,7 @@ FILES = theories/Statement.v theories/Part.v theories/Perc.v \
         theories/AdjG82.v theories/GadgetS.v theories/Gadget.v \
         theories/Outer.v theories/Score.v theories/Aggregate.v \
         theories/Glue.v theories/Glue2.v theories/Challenge.v \
-        theories/Solution.v theories/Main.v
+        theories/Main.v theories/Solution.v
 
 all: $(FILES)
 	rocq makefile -f _RocqProject $(FILES) -o Makefile.rocq 2>/dev/null || coq_makefile -f _RocqProject $(FILES) -o Makefile.rocq

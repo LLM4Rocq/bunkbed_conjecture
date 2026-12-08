@@ -1506,7 +1506,7 @@ apply: eq_bigr => tau _.
 by rewrite (dp_main 12 hkA hm13 (nat_of_ord tau) (ltn_ord tau)).
 Qed.
 
-(** ** Stage 3C: the fan ↔ chain reindexing
+(** ** The fan ↔ chain reindexing
 
     The fan's 27 edges in fan order, reindexed into chain order.
     [fperm] maps a fan position [i] to the chain position of the
@@ -1580,7 +1580,7 @@ have hj' := hj. rewrite -(hgf j) -(hpt (g j)) in hj'.
 exact: hj'.
 Qed.
 
-(** ** The fan istate and its mass distribution (\S 2, issue table row 2)
+(** ** The fan istate and its mass distribution (paper Lemmas 5.1-5.3)
 
     [istate] of an edge subset of [fanE]: the partition code of the
     attachments (a, b, c) under the selection-induced adjacency, with
@@ -1638,14 +1638,21 @@ have hset :
 rewrite hset. by rewrite -card_pred_set.
 Qed.
 
-(** * The five mass identities (issue table, section 2) *)
+(** The 13-step chain DP evaluated ONCE in the kernel VM (bundled
+    evaluation): the five mass lemmas below rewrite with this table
+    rather than recomputing the chain each (the unary-nat states reach
+    ~10^7.8, about 6 10^7 constructors per full evaluation). *)
+Lemma dseq13E : dseq 13 = [:: 59652328; 1; 29826157; 29826157; 14913085].
+Proof. apply/eqP. by vm_compute. Qed.
+
+(** * The five mass identities (paper Lemmas 5.1-5.3) *)
 
 Lemma fan_mass0 :
   #|{: {S : {set 'I_(size fanE)} | istate S == 0}}| = 59652328.
 Proof.
 have hk : (1 <= 14 <= 14) by [].
 rewrite (fan_card hk) (dp_last hk 0 (isT : is_true (0 < 5))).
-apply/eqP. by vm_compute.
+by rewrite dseq13E.
 Qed.
 
 Lemma fan_mass1 :
@@ -1653,7 +1660,7 @@ Lemma fan_mass1 :
 Proof.
 have hk : (1 <= 14 <= 14) by [].
 rewrite (fan_card hk) (dp_last hk 1 (isT : is_true (1 < 5))).
-apply/eqP. by vm_compute.
+by rewrite dseq13E.
 Qed.
 
 Lemma fan_mass2 :
@@ -1661,7 +1668,7 @@ Lemma fan_mass2 :
 Proof.
 have hk : (1 <= 14 <= 14) by [].
 rewrite (fan_card hk) (dp_last hk 2 (isT : is_true (2 < 5))).
-apply/eqP. by vm_compute.
+by rewrite dseq13E.
 Qed.
 
 Lemma fan_mass3 :
@@ -1669,7 +1676,7 @@ Lemma fan_mass3 :
 Proof.
 have hk : (1 <= 14 <= 14) by [].
 rewrite (fan_card hk) (dp_last hk 3 (isT : is_true (3 < 5))).
-apply/eqP. by vm_compute.
+by rewrite dseq13E.
 Qed.
 
 Lemma fan_mass4 :
@@ -1677,7 +1684,7 @@ Lemma fan_mass4 :
 Proof.
 have hk : (1 <= 14 <= 14) by [].
 rewrite (fan_card hk) (dp_last hk 4 (isT : is_true (4 < 5))).
-apply/eqP. by vm_compute.
+by rewrite dseq13E.
 Qed.
 
 (** the full cube has [2^27] subsets *)

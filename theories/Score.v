@@ -10,7 +10,7 @@
         = scls (merge3 (combine (rcode S false) (rcode S true))) 0 9
 
     i.e. reachability in the bunkbed reduces to the partition-code
-    predicate computed by the dynamic program (see proto_dp.v). *)
+    predicate computed by the dynamic program (see Outer.v). *)
 
 From mathcomp Require Import boot finset fintype path.
 From Bunkbed Require Import Statement Part Perc Bunkbed Sanity.
@@ -80,7 +80,7 @@ have hnot : (nth 0 keys20N i == nth 0 keys20N j) = (i == j).
 by move/eqP: hv; rewrite hnot; move/eqP => ->.
 Qed.
 
-(** ** The DP's code operations (mirroring proto_dp.v) *)
+(** ** The DP's code operations (mirroring Outer.v) *)
 
 (** merging the three post slots *)
 Definition merge3 (c : seq nat) : seq nat :=
@@ -384,13 +384,6 @@ Qed.
 
 (** ** The I-state cliques *)
 
-(** the clique of fan j at istate [s], lifted to copy [b] *)
-Definition cliqof (S : {set 'I_(size (horiz_of G82E))})
-      (jb : 'I_6 * bool) : rel 'I_164 :=
-  blift n82 jb.2
-    (tcliq82 jb.1 (istate6 jb.1 (fan_sel (copyset G82E S jb.2) jb.1))).
-
-(** the W82 half of a clique-lifted vertex *)
 Lemma blift_tcliq_W (b : bool) (j : 'I_6) (s : nat) (u v : 'I_164) :
   blift n82 b (tcliq82 j s) u v -> W82 u && W82 v.
 Proof.
@@ -398,12 +391,6 @@ rewrite /blift /= => /andP [_ htcl].
 move/andP: (tcliq82_support _ _ _ _ htcl) => [hu hv].
 rewrite !W82E. by rewrite -(val_half_ord n82 u) -(val_half_ord n82 v) hu hv.
 Qed.
-
-(** clique edges only touch W82 vertices *)
-Lemma cliqof_W (S : {set 'I_(size (horiz_of G82E))}) (jb : 'I_6 * bool)
-      (u v : 'I_164) :
-  cliqof S jb u v -> W82 u && W82 v.
-Proof. exact: blift_tcliq_W. Qed.
 
 (** phantom-diagonal: self-loops inside W82 (absorbed by connect) *)
 Definition pdiag (j : 'I_6) (b : bool) : rel 'I_164 :=
@@ -1057,20 +1044,6 @@ case: b hconn => hconn /=;
   exact: hconn.
 Qed.
 
-(** vals of the six post slots *)
-Lemma val_gk2 : (gk o2 : nat) = 2.
-Proof. by rewrite val_gk keys20NE. Qed.
-Lemma val_gk3 : (gk o3 : nat) = 3.
-Proof. by rewrite val_gk keys20NE. Qed.
-Lemma val_gk4 : (gk o4 : nat) = 12.
-Proof. by rewrite val_gk keys20NE. Qed.
-Lemma val_gk5 : (gk o5 : nat) = 13.
-Proof. by rewrite val_gk keys20NE. Qed.
-Lemma val_gk6 : (gk o6 : nat) = 16.
-Proof. by rewrite val_gk keys20NE. Qed.
-Lemma val_gk7 : (gk o7 : nat) = 17.
-Proof. by rewrite val_gk keys20NE. Qed.
-
 (** the post columns are bunkbed posts *)
 Lemma gk_post23 : postsrel (gk o2) (gk o3).
 Proof.
@@ -1203,14 +1176,6 @@ rewrite /postsrel /posts_of /= orbF; move=> /orP [h | /orP [h | h]].
 Qed.
 
 (** ** Phase 4 — run consumption and the final score lemmas *)
-
-(** the slot images lie in the W region *)
-Lemma W82_gk (i : 'I_10) : W82 (gk i).
-Proof.
-rewrite W82E val_gk_half.
-by case: i => [[|[|[|[|[|[|[|[|[|[|i']]]]]]]]]] hi] //=.
-Qed.
-
 (** posts edges are macro edges *)
 Lemma Mstar_post (S : {set 'I_(size (horiz_of G82E))}) (u v : 'I_164) :
   postsrel u v -> Mstar S u v.

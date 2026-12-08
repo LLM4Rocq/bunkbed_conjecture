@@ -224,13 +224,14 @@ Proof. by vm_compute. Qed.
     least-index (min-rep) canonical code of the key-restricted classes:
     for [restrict5] by [scls_prest]/[connect_rcls], for [prestn] by
     construction; they agree provably: [prestn_eq] at the end of this
-    file (placed after the vm-checked mirrors, which do not depend on
-    the relational side). *)
+    file (placed after the in-kernel sanity checks, which do not
+    depend on the relational side). *)
 Definition restrict5 (c : seq nat) : seq nat := prest 10 5 keys10 c.
 
 (** [prestn_eq] below: [prestn c keys5n = restrict5 c] for canonical
-    [c]; it is proved at the end of the file (after the spec-free vm
-    mirrors) from [canon_eq] and minimality facts about [pc_min]. *)
+    [c]; it is proved at the end of the file (after the in-kernel
+    sanity checks) from [canon_eq] and minimality facts about
+    [pc_min]. *)
 
 (** nat lookup (default 0), head-typed for use under N_scope *)
 Definition ithd (c : seq nat) (i : nat) : nat := nth 0%nat c i.

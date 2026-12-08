@@ -3,9 +3,9 @@
 A complete, axiom-free [Rocq](https://rocq-prover.org) (mathcomp)
 formalization of the counterexample of **Gladkov–Pak–Zimin** to the
 bunkbed conjecture (arXiv [2410.02545](https://arxiv.org/abs/2410.02545),
-**Remark 4.2**): the conjecture of Kasteleyn (1961 — the bunkbed
-inequality of percolation on doubled graphs) is **false**, already at
-p = 1/2.
+**Remark 4.2**): the conjecture "introduced by Kasteleyn in 1985"
+(the bunkbed inequality of percolation on doubled graphs) is **false**,
+already at p = 1/2.
 
 ```coq
 Theorem bunkbed_counterexample :
@@ -32,8 +32,8 @@ Print Assumptions Bunkbed.Main.bunkbed_counterexample.
 ## The numbers
 
 All probabilities at p = 1/2 are rational with denominator 2³²⁴ (the
-bunkbed has 324 independent edge variables); the events were enumerated
-by a formally verified dynamic program over the canonical partitions of
+bunkbed has 324 independent edge variables); the events were counted by
+a formally verified dynamic program over the canonical partitions of
 the ten attachment vertices (algorithm mirrored from
 [Kroneckera/bunkbed-counterexample](https://github.com/Kroneckera/bunkbed-counterexample)
 / [docs/gpz.txt](docs/gpz.txt) §8.1(0)):
@@ -42,14 +42,17 @@ the ten attachment vertices (algorithm mirrored from
 | --------------------------------- | ------------------------ |
 | `num_same` (N[u₁↔u₁₀, bottom])    | 14338618931856577717562832090209288500494566471890660882024612544451828239420648759937345337554592 |
 | `num_cross` (N[u₁↔u₁₀′, top])     | 14338618931856577717562832090209288500494566473487998509172155267799513291159301135419470063068025 |
-| `num_cross − num_same`            | 1597337627147542723347685051738652375482124725513433 |
-| states enumerated (counts kernel-evaluated) | 2³²⁴ total; 7417 outer canonical partitions, 47 restricted |
+| `num_cross − num_same` (52-digit gap) | 1597337627147542723347685051738652375482124725513433 |
+| DP states (counts kernel-evaluated) | 2³²⁴ total; 7417 outer canonical partitions, 47 restricted |
 | fan-mass vector (g₀…g₄)           | 59652328, 1, 29826157, 29826157, 14913085 (sums to 2²⁷) |
 
-The counts were cross-validated three ways: two independent Rocq DP
-computations (the heavy proven one plus a bitmask-precision sanity
-checker in `Sanity.v`) and an independent Python reimplementation during
-development.
+The counts were cross-validated at development time against an
+independent Python reimplementation mirroring the published reference
+implementation (see `NOTES.md` § Reference values) — a one-time
+agreement the in-tree proof does not rely on, since everything is
+proved from `Statement.v`'s definitions.  Separately, `Sanity.v`'s
+independent bitmask connectivity engine re-checks reachability on the
+real graph data itself (`REVIEWER.md` §5).
 
 ## Requirements & build
 
@@ -57,7 +60,8 @@ development.
 - **mathcomp boot/ssreflect 2.6.0, algebra 2.6.0, finmap 2.2.4, zify 1.7.0+2.4+9.0, Hierarchy Builder 1.10.4, rocq-bignums 9.0.0+rocq9.2**
 
 Everything is compiled by plain `rocq c` in dependency order (the tree
-builds from scratch in a few minutes):
+builds from scratch in ≈ 5 min — measured 296 s; see the
+certificate-free section below):
 
 ```sh
 for f in Statement Part Perc Sanity Count Bunkbed AdjG82 \
@@ -89,10 +93,11 @@ machine:
 A note for readers comparing verified-enumeration approaches across
 provers: there is no certificate, no oracle, and no native-code trust
 here — the entire computation (2³²⁴ subgraphs reduced mathematically to
-6×2²⁷ gadget enumerations plus a 7,417-state partition DP) is executed
-and checked inside the Rocq kernel, so the trusted base is exactly the
-same as for any other proof: the kernel (including its bytecode VM)
-plus mathcomp.
+the five gadget masses — counts over each gadget's 2²⁷ edge subsets,
+computed by a proved chain DP — plus a 7,417-state partition DP) is
+executed and checked inside the Rocq kernel, so the trusted base is
+exactly the same as for any other proof: the kernel (including its
+bytecode VM) plus mathcomp.
 
 ## Repository layout
 
@@ -108,8 +113,9 @@ theories/
   Bunkbed.v     324↔162² bijection, copy-lift (blift), card_pair
   AdjG82.v      the 12-piece decomposition of adjacency
   GadgetS.v     fan istate/tcliq summary layer + placement data
-  Gadget.v      the G₁₄ gadget: 5 istate codes + masses from 2²⁷ kernel
-                enumerations (certificate-free; dominates build time)
+  Gadget.v      the G₁₄ gadget: 5 istate codes + masses over the
+                gadget's 2²⁷ edge subsets, computed by a proved chain
+                DP in the kernel (certificate-free; dominates build)
   Outer.v       the bullet DP over the 10 keys + prestn_eq bridge;
                 num_same/num_cross := score restrict_dp (kernel-evaluated)
                 + the pure-kernel sanity battery
@@ -152,10 +158,10 @@ Note the comparator links the Rocq runtime in-process; build it against
 
 ## References
 
-- A. Gladkov, I. Pak, A. Zimin: *New constructions for the bunkbed
-  conjecture*, arXiv:2410.02545, Remark 4.2 (Oct 2024).
+- N. Gladkov, I. Pak, A. Zimin, *The bunkbed conjecture is false*,
+  arXiv:2410.02545 (2024), Remark 4.2  (`docs/gpz.txt` is a text copy).
 - [Kroneckera/bunkbed-counterexample](https://github.com/Kroneckera/bunkbed-counterexample)
-  — the algorithm whose DP is formally verified here (`docs/gpz.txt`
-  contains a copy).
+  — the reference implementation whose DP is formally verified here
+  (external notebook, not vendored).
 - [LLM4Rocq/rocq-comparator](https://github.com/LLM4Rocq/rocq-comparator),
   [LLM4Rocq/rocq-mcp](https://github.com/LLM4Rocq/rocq-mcp).
