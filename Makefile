@@ -1,5 +1,5 @@
 # Full project build + assumption audit for the bunkbed development.
-# usage: make -f Makefile.bunkbed [all] [audit] [clean] [-j8]
+# usage: make [all] [audit] [clean]
 
 FILES = theories/Statement.v theories/Part.v theories/Perc.v \
         theories/Sanity.v theories/Count.v theories/Bunkbed.v \

@@ -1,6 +1,8 @@
 # bunkbed-counterexample — a machine-checked refutation of the bunkbed conjecture
 
-A complete, axiom-free [Rocq](https://rocq-prover.org) (mathcomp)
+> NOTE: This project was realized with Kimi K3 equipped with [Rocq-MCP](https://github.com/LLM4Rocq/rocq-mcp) during a two days IlaaS AI Jam. The goal was to fully formalize the "small" 82-vertices bunkbed conjecture counterexample of **Gladkov–Pak–Zimin**, keeping all the computations inside the Rocq kernel (with no external certificate). 
+
+A [Rocq](https://rocq-prover.org) (mathcomp)
 formalization of the counterexample of **Gladkov–Pak–Zimin** to the
 bunkbed conjecture (arXiv [2410.02545](https://arxiv.org/abs/2410.02545),
 **Remark 4.2**): the conjecture "introduced by Kasteleyn in 1985"
@@ -36,7 +38,7 @@ bunkbed has 324 independent edge variables); the events were counted by
 a formally verified dynamic program over the canonical partitions of
 the ten attachment vertices (algorithm mirrored from
 [Kroneckera/bunkbed-counterexample](https://github.com/Kroneckera/bunkbed-counterexample)
-/ [docs/gpz.txt](docs/gpz.txt) §8.1(0)):
+/ arXiv:2410.02545 §8.1(0)):
 
 | quantity                          | value (as an exact count) |
 | --------------------------------- | ------------------------ |
@@ -52,29 +54,28 @@ implementation (see `NOTES.md` § Reference values) — a one-time
 agreement the in-tree proof does not rely on, since everything is
 proved from `Statement.v`'s definitions.  Separately, `Sanity.v`'s
 independent bitmask connectivity engine re-checks reachability on the
-real graph data itself (`REVIEWER.md` §5).
+real graph data itself.
 
 ## Requirements & build
 
-- **Rocq 9.3.0** (OCaml 5.5.x)
-- **mathcomp boot/ssreflect 2.6.0, algebra 2.6.0, finmap 2.2.4, zify 1.7.0+2.4+9.0, Hierarchy Builder 1.10.4, rocq-bignums 9.0.0+rocq9.2**
+Tested with:
 
-Everything is compiled by plain `rocq c` in dependency order (the tree
-builds from scratch in ≈ 5 min — measured 296 s; see the
-certificate-free section below):
+- **Rocq 9.3.0** (`rocq-core`) and its standard library (`rocq-stdlib`,
+  for `NArith`/`Lia`)
+- **MathComp 2.6.0**: `rocq-mathcomp-boot` (ssreflect, `fintype`,
+  `finset`, `path`) and `rocq-mathcomp-algebra` (`ssralg`, `ssrnum`,
+  `rat`), which brings in Hierarchy Builder (1.10.4) and Elpi
 
 ```sh
-for f in Statement Part Perc Sanity Count Bunkbed AdjG82 \
-         GadgetS Gadget Outer Score Aggregate Glue Glue2 Main; do
-  rocq c -Q theories Bunkbed theories/$f.v
-done
+opam repo add rocq-released https://rocq-prover.org/opam/released
+opam install rocq-core.9.3.0 rocq-stdlib rocq-mathcomp-algebra.2.6.0
 ```
 
-or use the harness: `make -f Makefile.bunkbed all audit` (generates a
-`rocq makefile` build — ~76 s parallel with `-j8` — and runs the
-assumption audit on `Main` and `Solution`).  `make -f Makefile.bunkbed
-clean` removes every build artifact: `theories/*.{vo,vok,vos,glob,aux}`,
-the generated `Makefile.rocq*`, and audit scratch files.
+```sh
+make          # build everything (about 80 s)
+make audit    # Print Assumptions (Main, Solution) + Admitted/Axiom grep
+make clean    # remove build artifacts
+```
 
 ## Certificate-free: all computation in the kernel
 
@@ -89,18 +90,9 @@ computation by the single `Outer.score_check` equation
 machine:
 
 - full outer DP chain: ≈ 0.1–0.35 s per kernel-VM run;
-- `Gadget.v` rebuild: ≈ 113 s (each `vm_compute`-style proof is re-paid
-  at `Qed`);
-- whole tree from scratch: **296 s**.
-
-A note for readers comparing verified-enumeration approaches across
-provers: there is no certificate, no oracle, and no native-code trust
-here — the entire computation (2³²⁴ subgraphs reduced mathematically to
-the five gadget masses — counts over each gadget's 2²⁷ edge subsets,
-computed by a proved chain DP — plus a 7,417-state partition DP) is
-executed and checked inside the Rocq kernel, so the trusted base is
-exactly the same as for any other proof: the kernel (including its
-bytecode VM) plus mathcomp.
+- `Gadget.v`: a few seconds (the gadget DP runs over binary `N`, and
+  the five masses are never built as unary `nat` numerals);
+- whole tree from scratch: **≈ 90 s** serial, ≈ 77 s with `-j8`.
 
 ## Repository layout
 
@@ -129,19 +121,20 @@ theories/
   Main.v        assembly: bunkbed_counterexample (verbatim, proved)
   Challenge.v   the target theorem alone (Admitted), over Statement.v
   Solution.v    same theorem proved: exact: Main.bunkbed_counterexample
-build/gen_gdata.py  historical provenance only (the retired table
-                generator; no longer part of the build)
-docs/gpz.txt    source paper / notes being mirrored (arXiv:2410.02545)
 NOTES.md        design log, conventions, cross-checks, decision record
-REVIEWER.md     how to audit this development yourself (start here)
 ```
 
 ## Verify it yourself
 
-See **[REVIEWER.md](REVIEWER.md)** for the complete audit checklist:
-clean rebuild, axiom audit, spec-identity checks, independent
-re-derivation of the 98-digit counts, and kernel-level adjudication of
-the solution with [rocq-comparator](https://github.com/LLM4Rocq/rocq-comparator).
+```sh
+make          # build everything
+make audit    # Print Assumptions (Main, Solution) + Admitted/Axiom grep
+```
+
+Then read `theories/Statement.v`, the only trusted file, against the
+paper, and optionally replay the compiled library with `rocqchk` or
+judge the solution with [rocq-comparator](https://github.com/LLM4Rocq/rocq-comparator)
+(below).
 
 ## rocq-comparator challenge
 
@@ -180,9 +173,13 @@ so build it against the same 9.3 switch before judging `.vo`s
 ## References
 
 - N. Gladkov, I. Pak, A. Zimin, *The bunkbed conjecture is false*,
-  arXiv:2410.02545 (2024), Remark 4.2  (`docs/gpz.txt` is a text copy).
+  arXiv:2410.02545 (2024), Remark 4.2.
 - [Kroneckera/bunkbed-counterexample](https://github.com/Kroneckera/bunkbed-counterexample)
-  — the reference implementation whose DP is formally verified here
-  (external notebook, not vendored).
+  — the authors' computation (linked from §8.2 of the paper), whose DP
+  is formally verified here (not vendored).
 - [LLM4Rocq/rocq-comparator](https://github.com/LLM4Rocq/rocq-comparator),
   [LLM4Rocq/rocq-mcp](https://github.com/LLM4Rocq/rocq-mcp).
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).

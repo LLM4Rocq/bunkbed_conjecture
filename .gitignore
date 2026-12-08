@@ -1,14 +1,21 @@
-_opam/
+# build products
 *.vo
 *.vok
 *.vos
 *.glob
-.*.aux
-lia.cache
-theories/rocq_mcp_cache_*.v
-vendor/
-rocq_mcp_cache_*.v
-_sanity_check.py
-rocq_mcp_cache_*.v
-.nia.cache
 *.aux
+.*.aux
+.*.cache
+*.cache
+Makefile.rocq
+Makefile.rocq.conf
+.Makefile.rocq.d
+# local environment
+_opam/
+.envrc
+.env
+.vscode/
+.DS_Store
+# rocq-mcp scratch files
+rocq_mcp_cache_*.v
+.rocqmcp_*
