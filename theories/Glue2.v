@@ -619,3 +619,119 @@ apply/idP/idP.
   + apply/existsP; exists (inord 0); exact: h0x.
   + apply/existsP; exists (inord 1); exact: h1x.
 Qed.
+
+(** membership in a cast set *)
+Lemma mem_cast_ord_set (n n' : nat) (e : n = n') (S : {set 'I_n})
+      (k : 'I_n') :
+  (k \in cast_ord_set e S) = (cast_ord (esym e) k \in S).
+Proof.
+rewrite /cast_ord_set.
+have -> : k = cast_ord e (cast_ord (esym e) k) by rewrite cast_ordKV.
+rewrite mem_imset //. exact: (can_inj (cast_ordK e)).
+by rewrite cast_ordKV.
+Qed.
+
+(** the j-th leaf of the tG82 product split is the j-th fan selection *)
+Lemma piece_eq0 (Y : {set 'I_(size G82E)}) :
+  cast_ord_set (size_fan 1 0 2 10)
+    (tsplit tG82 (cast_ord_set Aggregate.esz Y)).1 = fan_sel Y (inord 0).
+Proof.
+apply/setP => k.
+rewrite mem_cast_ord_set fan_selE.
+rewrite tsplit_Node tsplit_Leaf /= inE.
+rewrite mem_cast_ord_set mem_cast_ord_set.
+congr (_ \in Y).
+apply: ord_inj.
+rewrite !val_cast_ord /=.
+rewrite (inordK (isT : 0 < 6)). by [].
+Qed.
+
+Lemma piece_eq1 (Y : {set 'I_(size G82E)}) :
+  cast_ord_set (size_fan 1 3 4 22)
+    (tsplit tG82 (cast_ord_set Aggregate.esz Y)).2.1 =
+  fan_sel Y (inord 1).
+Proof.
+apply/setP => k.
+rewrite mem_cast_ord_set fan_selE.
+rewrite !tsplit_Node !tsplit_Leaf /= !inE.
+rewrite !mem_cast_ord_set.
+rewrite inE mem_cast_ord_set mem_cast_ord_set.
+congr (_ \in Y).
+apply: ord_inj.
+rewrite !val_cast_ord /=.
+rewrite (inordK (isT : 1 < 6)). by [].
+Qed.
+
+Lemma piece_eq2 (Y : {set 'I_(size G82E)}) :
+  cast_ord_set (size_fan 6 4 5 34)
+    (tsplit tG82 (cast_ord_set Aggregate.esz Y)).2.2.1 =
+  fan_sel Y (inord 2).
+Proof.
+apply/setP => k.
+rewrite mem_cast_ord_set fan_selE.
+rewrite !tsplit_Node !tsplit_Leaf /= !inE.
+rewrite !mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set mem_cast_ord_set.
+congr (_ \in Y).
+apply: ord_inj.
+rewrite !val_cast_ord /=.
+rewrite (inordK (isT : 2 < 6)). by [].
+Qed.
+
+Lemma piece_eq3 (Y : {set 'I_(size G82E)}) :
+  cast_ord_set (size_fan 6 3 7 46)
+    (tsplit tG82 (cast_ord_set Aggregate.esz Y)).2.2.2.1 =
+  fan_sel Y (inord 3).
+Proof.
+apply/setP => k.
+rewrite mem_cast_ord_set fan_selE.
+rewrite !tsplit_Node !tsplit_Leaf /= !inE.
+rewrite !mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set mem_cast_ord_set.
+congr (_ \in Y).
+apply: ord_inj.
+rewrite !val_cast_ord /=.
+rewrite (inordK (isT : 3 < 6)). by [].
+Qed.
+
+Lemma piece_eq4 (Y : {set 'I_(size G82E)}) :
+  cast_ord_set (size_fan 8 2 5 58)
+    (tsplit tG82 (cast_ord_set Aggregate.esz Y)).2.2.2.2.1 =
+  fan_sel Y (inord 4).
+Proof.
+apply/setP => k.
+rewrite mem_cast_ord_set fan_selE.
+rewrite !tsplit_Node !tsplit_Leaf /= !inE.
+rewrite !mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set mem_cast_ord_set.
+congr (_ \in Y).
+apply: ord_inj.
+rewrite !val_cast_ord /=.
+rewrite (inordK (isT : 4 < 6)). by [].
+Qed.
+
+Lemma piece_eq5 (Y : {set 'I_(size G82E)}) :
+  cast_ord_set (size_fan 8 7 9 70)
+    (tsplit tG82 (cast_ord_set Aggregate.esz Y)).2.2.2.2.2 =
+  fan_sel Y (inord 5).
+Proof.
+apply/setP => k.
+rewrite mem_cast_ord_set fan_selE.
+rewrite !tsplit_Node !tsplit_Leaf /= !inE.
+rewrite !mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite inE mem_cast_ord_set.
+rewrite mem_cast_ord_set.
+congr (_ \in Y).
+apply: ord_inj.
+rewrite !val_cast_ord /=.
+rewrite (inordK (isT : 5 < 6)). by [].
+Qed.
