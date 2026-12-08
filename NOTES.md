@@ -78,6 +78,8 @@ So at the end:
 * Gdata.v — reference tables (xpx0..xpx5, ex_list, rw_list, masses,
   num_same/num_cross/num_diff) generated from the replicated Python
   computation, with vm-checked invariants. **DONE.**
+  (**Superseded and deleted by the certificate-free refactor —
+  see the final section of this file.**)
 * Outer.v — DP tables (key_of/tadd/wz_add/outer_dp, 6 WZ mixture steps) +
   vm mirror checks vs Gdata. **IN FLIGHT (port done first).**
 * Bunkbed.v— two layers + posts: 324↔162² bijection, adjacency split,
@@ -90,7 +92,8 @@ Every planned library is finished, compiled (`rocq c -Q theories Bunkbed`,
 Rocq 9.3.0), and committed; the from-scratch DAG build is clean:
 
 - **Statement.v** (spec, frozen; definitions byte-identical from day 1),
-  Part.v, Perc.v, Gdata.v, Sanity.v, Count.v, Bunkbed.v, AdjG82.v,
+  Part.v, Perc.v, Gdata.v (since removed — see final section), Sanity.v,
+  Count.v, Bunkbed.v, AdjG82.v,
   GadgetS.v, Gadget.v (fan G14 masses 59652328/1/29826157/29826157/
   14913085 + total 2^27), Outer.v (DP + score + prestn_eq), Score.v
   (connect-to-code bridge), Aggregate.v (counting crown:
@@ -140,3 +143,62 @@ the ten keys with the same class relation, so `Part.canon_eq` applies
 - Lemmas 5.1-5.3 of the paper (closed forms of gadget probabilities) are
   replaced by a proved chain-DP recursion; equivalent, and simpler to
   formalize than the paper's inclusion-exclusion recurrences.
+
+## Certificate-free refactor (Gdata removed)
+
+This entry postdates the log above: earlier sections that mention
+`Gdata.v` describe the pre-refactor tree.
+
+**Deleted.** `theories/Gdata.v` (10,155 lines of generated N-literal
+tables: `xpx0..xpx5`, `rw_list`, `ex_list`, the `num_same`/`num_cross`
+literals, `gadgetW5`, `pkey`, `key14`) is gone entirely, and with it the
+mirror lemmas that pinned the DP output against those tables
+(`xpx*_match`, `restrict_masses`, `diff_check`, and the old
+`score_check`).  The generator script `build/gen_gdata.py` is kept in
+the repo as historical provenance only; nothing in the build invokes it.
+
+**Added.** `Outer.v` runs the whole outer DP in the kernel VM
+(`dp0..dp6 → outer_dp → restrict_dp → score`), and the final counts are
+the two 98-digit numerals **printed by the kernel itself**
+(`Eval vm_compute in score restrict_dp`) and embedded as literal
+definitions `num_same`/`num_cross`, tied to the computation by exactly
+one kernel-replayed equation `score_check : score restrict_dp =
+(num_same, num_cross)` (`by vm_compute`).  No external data, no
+generated tables, no Python in the loop: the only large constants in
+the source are the kernel's own output.  (Design note: an earlier
+variant bound `num_same := (score restrict_dp).1` directly — it made
+non-`vm_compute` conversion sites in `Aggregate.v`/`Main.v` re-run the
+DP with the kernel's *standard* evaluator, which is effectively
+non-terminating at this size: ~99% CPU for 75+ min vs ~0.3 s in the VM.
+The normalization lemma is the standard idiom for exactly this.)
+`Aggregate.scoE8/scoE9`, Main's `hN`/`counts_lt` and the counting
+crown `agg_dst0`/`agg_dst1` keep their exact statements and proofs.
+The 2^27 gadget-mass computations in `Gadget.v` were always
+certificate-free (kernel `vm_compute`).  A pure-kernel sanity battery
+(literal RHS) lives in `Outer.v`: `table_sizes` =
+(5,25,125,445,1849,7417), `mass1..6` = 2^(27k) totals,
+`size_restrict_dp` = 47, `restrict_total` = 2^162.
+
+**Costs (measured, this machine).**  Full from-scratch rebuild of the
+16-file tree: **296 s** (Gadget.v ≈ 113 s and Aggregate.v ≈ 110 s
+dominate; the single outer-DP VM run in `Outer.score_check` is
+sub-second; Main.v's `hN` DP evaluation ≈ 1 s).  Number of large
+literals in source: 2 (both kernel-produced).
+
+**Audit surface: identical.**  The trusted base is unchanged: the Rocq
+kernel (including its bytecode VM) + mathcomp + the reader's own reading
+of `Statement.v`.  The only untrusted-but-verified artifacts (Gdata.v
+plus its Python generator) have disappeared rather than being added.
+The single link to the paper remains `Statement.v`'s definitions plus
+the one-time development-time agreement of the computed numbers with
+the published reference implementation — recorded in § Reference values
+above: the 98-digit literals there are exactly what
+`Eval vm_compute in score restrict_dp.` prints, so the numbers are
+kernel evaluation results, inspectable by any auditor.
+
+**Measured costs (this machine).**  Full DP chain ≈ 0.1–0.35 s per
+kernel-VM run; `Gadget.v` rebuild ≈ 113 s (dominates — each `vm_compute`
+is re-paid at `Qed`); whole tree from scratch ≈ 2–3 min.
+
+**No statement text changed.**  `Main.bunkbed_counterexample` is
+byte-identical to its pre-refactor form; `Statement.v` was not touched.

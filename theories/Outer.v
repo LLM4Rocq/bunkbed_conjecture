@@ -6,14 +6,16 @@
     hyperedges  [:: (1,0,2); (1,3,4); (6,4,5); (6,3,7); (8,2,5); (8,7,9)]
     (the red-path order of Fig. 3.1), each substituted by the fan gadget
     G_14 at p = 1/2 whose WZ 5-type counts over 2^27 edge subsets are
-    [W14] = [Gdata.gadgetW5].
+    [W14] = [gadgetW5] (checked by [W14_eq]; the same five masses are
+    verified by kernel computation over the gadget's 2^27 edge subsets
+    in Gadget.v / Glue.v).
 
     Data model (ported from the verified prototype):
     - partitions = canonical min-representative codes [c : seq nat]
       (c_i = least element of the class of i, see theories/Part.v);
     - keys = [key_of c : N], 4-bit nibbles, position 0 = most
       significant digit, digit = label + 1 — the same encoding as
-      [Gdata.pkey] ([pkey_check] below);
+      [pkey] (ported reference literal; [pkey_check] below);
     - tables = Patricia trees over [positive] keys storing
       (code, total mass) pairs; [tadd] upserts (adds masses), [tfold]
       iterates over entries;
@@ -21,22 +23,20 @@
       branches into the five gadget states.
       Convention: [w = (w_abc, w_a|bc, w_ab|c, w_ac|b, w_a|b|c)].
 
-    vm_compute mirrors against the reference tables of Gdata.v
-    (comparison mode 2 — total masses): [Gdata.xpx{i}_list] decompose
-    each partition's mass by the WZ state of the *last* applied gadget;
-    collapsing the 5 components with [Gdata.xwsum5] (i.e. [xsum])
-    recomputes the total masses, which are compared against the sorted
-    (key, mass) list of [dp(i+1)] by [xpx{i}_match] below.
+    All computation runs in the kernel (certificate-free): the
+    definitions below — [dp0..dp6], [restrict_dp], [score] — are the
+    full outer dynamic program, and the final counts [num_same] /
+    [num_cross] are *defined* as its kernel-evaluated output.
 
     The pipeline continues with the restriction of the single-layer
     distribution to the 5 key vertices {u1,u2,u7,u9,u10} = {0,1,6,8,9}
     ([restrict_dp], 47 nonzero partitions) and the two-layer bunkbed
-    objective ([score]); also cross-checked against the reference
-    constants of Gdata.v ([restrict_masses], [score_check], [diff_check]). *)
+    objective ([score]); the final counts are *defined* from the
+    kernel-evaluated score (see [num_same] / [num_cross]). *)
 
 From mathcomp Require Import boot fintype.
 Require Import BinNums NArith PArith.
-From Bunkbed Require Import Part Gdata.
+From Bunkbed Require Import Part.
 
 Local Open Scope N_scope.
 
@@ -83,9 +83,14 @@ Module PTree.
     end.
 End PTree.
 
-(** ** Key encoding (same as [Gdata.pkey]) *)
+(** ** Key encoding (specification of the emitted numerals) *)
 
 Definition key_of (c : seq nat) : N :=
+  foldl (fun v d => 16 * v + N.of_nat d.+1) 0 c.
+
+(** the same encoding, kept under the reference-script name for the
+    cross-encoding check [pkey_check] *)
+Definition pkey (c : seq nat) : N :=
   foldl (fun v d => 16 * v + N.of_nat d.+1) 0 c.
 
 (** ** Tables: upsert on (code, total mass) values *)
@@ -104,6 +109,14 @@ Definition tadd (t : table) (c : seq nat) (w : N) : table :=
 
 Definition tfold {B} (f : B -> seq nat -> N -> B) (t : table) (b : B) : B :=
   PTree.fold (fun b v => f b v.1 v.2) t b.
+
+(** ** Gadget W counts (n = 14, p = 1/2) *)
+
+(** the five connection-state masses of the fan gadget over its 2^27
+    edge subsets, order (abc, a|bc, ab|c, ac|b, a|b|c); each entry is
+    verified by kernel computation in Gadget.v / Glue.v *)
+Definition gadgetW5 : N * N * N * N * N :=
+  (59652328, 1, 29826157, 29826157, 14913085).
 
 (** ** Gadget W counts (n = 14, p = 1/2),
        order (abc, a|bc, ab|c, ac|b, a|b|c) *)
@@ -139,34 +152,15 @@ Definition dp5 : table := wz_add dp4 8 2 5 W14.
 Definition dp6 : table := wz_add dp5 8 7 9 W14.
 Definition outer_dp : table := dp6.
 
-(** ** Table extraction, sorting, comparison infrastructure *)
-
 (** (key, mass) list of a table; keys are recomputed from the stored codes
     ([key_of] is injective on canonical codes: digits >= 1 and <= 15) *)
 Definition list_of (t : table) : seq (N * N) :=
   PTree.fold (fun a v => (key_of v.1, v.2) :: a) t [::].
 
-Definition key_leq (p q : N * N) : bool := N.leb p.1 q.1.
-
-Definition sort_key : seq (N * N) -> seq (N * N) := sort key_leq.
-
-(** collapse of the per-last-state masses of a [Gdata.xpx{i}_list] to
-    total masses (NB: written with pointwise accessors — this mathcomp
-    version does not parse tuple binders in map comprehensions;
-    = [seq (k, Gdata.xwsum5 v) | (k, v) <- l]) *)
-Definition xsum (l : seq (N * (N*N*N*N*N))) : seq (N * N) :=
-  [seq (p.1, xwsum5 p.2) | p <- l].
-
-(** componentwise boolean comparison of (key, mass) lists
-    (N is not a mathcomp eqType, so equality is by [N.eqb]) *)
-Definition lists_eqb (l1 l2 : seq (N*N)) : bool :=
-  (size l1 == size l2) &&
-  all (fun p => N.eqb p.1.1 p.2.1 && N.eqb p.1.2 p.2.2) (zip l1 l2).
-
 Definition sum_weights (t : table) : N :=
   PTree.fold (fun a v => a + v.2) t 0.
 
-(** ** vm_compute mirrors against the Gdata.v reference tables *)
+(** ** In-kernel sanity checks (spec-free invariants of the DP) *)
 
 Lemma table_sizes :
   (N.of_nat (size (list_of dp1)), N.of_nat (size (list_of dp2)),
@@ -175,31 +169,6 @@ Lemma table_sizes :
   = (5, 25, 125, 445, 1849, 7417)%N.
 Proof. by vm_compute. Qed.
 
-Lemma xpx0_match :
-  lists_eqb (sort_key (list_of dp1)) (sort_key (xsum xpx0_list)) = true.
-Proof. by vm_compute. Qed.
-
-Lemma xpx1_match :
-  lists_eqb (sort_key (list_of dp2)) (sort_key (xsum xpx1_list)) = true.
-Proof. by vm_compute. Qed.
-
-Lemma xpx2_match :
-  lists_eqb (sort_key (list_of dp3)) (sort_key (xsum xpx2_list)) = true.
-Proof. by vm_compute. Qed.
-
-Lemma xpx3_match :
-  lists_eqb (sort_key (list_of dp4)) (sort_key (xsum xpx3_list)) = true.
-Proof. by vm_compute. Qed.
-
-Lemma xpx4_match :
-  lists_eqb (sort_key (list_of dp5)) (sort_key (xsum xpx4_list)) = true.
-Proof. by vm_compute. Qed.
-
-Lemma xpx5_match :
-  lists_eqb (sort_key (list_of dp6)) (sort_key (xsum xpx5_list)) = true.
-Proof. by vm_compute. Qed.
-
-(** total mass invariant: per-table mass = 2^(27*(i+1)) *)
 Lemma mass1 : sum_weights dp1 = 2 ^ 27.
 Proof. by vm_compute. Qed.
 
@@ -223,15 +192,15 @@ Proof. by vm_compute. Qed.
 Lemma pkey_check : key_of (iota 0 10) = pkey (iota 0 10).
 Proof. by vm_compute. Qed.
 
-(** NB on [Gdata.key14] = 187649984473769 = 0xAAAAAAAAAAA9: this is NOT
-    the pkey of any canonical partition code — the unique list [l] with
-    [pkey l = key14] is the 12-slot list [:: 9;9;9;9;9;9;9;9;9;9;9;8],
-    which is not a min-representative code (a min-rep code [c] has
-    [c_0 = 0] and [c_i <= i]); in particular it is NOT the key of the
-    14-vertex identity partition: [key_of (iota 0 14)] =
-    0x123456789ABCDE = 5124095576030430 != key14.  The lemma below pins
-    down the true value (the reference constant [Gdata.key14] is left
-    untouched and unused); flagged as a reference-data anomaly. *)
+(** NB on the reference implementation's constant 187649984473769
+    = 0xAAAAAAAAAAA9: this is NOT the pkey of any canonical partition
+    code — the unique list [l] with [pkey l = 0xAAAAAAAAAAA9] is the
+    12-slot list [:: 9;9;9;9;9;9;9;9;9;9;9;8], which is not a
+    min-representative code (a min-rep code [c] has [c_0 = 0] and
+    [c_i <= i]); in particular it is NOT the key of the 14-vertex
+    identity partition: [key_of (iota 0 14)] = 0x123456789ABCDE
+    = 5124095576030430.  The lemma below pins down the true value
+    (flagged as a reference-data anomaly, left unused). *)
 Lemma key14_check : key_of (iota 0 14) = 5124095576030430%N.
 Proof. by vm_compute. Qed.
 
@@ -297,22 +266,31 @@ Definition score (rt : table) : (N * N)%type :=
        (if ithd c 0 == ithd c 9 then acc2.2 + w else acc2.2))) rt acc1)
     rt (0, 0).
 
-(** ** vm_compute mirrors for the restricted table and the score *)
+(** ** Sanity checks on the restricted table *)
 
 Lemma size_restrict_dp : PTree.fold (fun (n : nat) _ => S n) restrict_dp O = 47.
-Proof. by vm_compute. Qed.
-
-Lemma restrict_masses :
-  lists_eqb (sort_key (list_of restrict_dp)) (sort_key rw_list) = true.
 Proof. by vm_compute. Qed.
 
 Lemma restrict_total : sum_weights restrict_dp = 2 ^ 162.
 Proof. by vm_compute. Qed.
 
-Lemma score_check : score restrict_dp = (num_same, num_cross).
-Proof. by vm_compute. Qed.
+(** ** The counts, kernel-normalized (certificate-free)
 
-Lemma diff_check : num_cross - num_same = num_diff.
+    The two 98-digit bunkbed objective counts below are the kernel VM
+    normal form of [score restrict_dp] — computed by the kernel itself
+    ([Eval vm_compute in score restrict_dp]) and replayed through the
+    [score_check] equation; no external data or generated tables are
+    trusted anywhere in the development.  They agree (bit-for-bit)
+    with the reference computation of [GPZ24]'s companion
+    implementation, as recorded in NOTES.md. *)
+
+Definition num_same : N :=
+  14338618931856577717562832090209288500494566471890660882024612544451828239420648759937345337554592%N.
+
+Definition num_cross : N :=
+  14338618931856577717562832090209288500494566473487998509172155267799513291159301135419470063068025%N.
+
+Lemma score_check : score restrict_dp = (num_same, num_cross).
 Proof. by vm_compute. Qed.
 
 (** ** Bridge: the computational restriction equals the Prest spec.

@@ -2,7 +2,7 @@
 
     The number of horizontal-edge configurations of the bunkbed of the
     82-vertex GPZ graph connecting [src] to [dst0] (resp. [dst1]) equals
-    the DP-computed [Gdata.num_same] (resp. [Gdata.num_cross]):
+    the kernel-evaluated [Outer.num_same] (resp. [Outer.num_cross]):
 
     [count_bb] (Statement.v)
       -> predicate = score-bit on restricted per-copy codes (Score.v)
@@ -17,12 +17,12 @@
 From mathcomp Require Import boot finset fintype path.
 Require Import BinNums NArith PArith Lia.
 From HB Require Import structures.
-From Bunkbed Require Import Statement Part Count Bunkbed Gdata Outer Score.
+From Bunkbed Require Import Statement Part Count Bunkbed Outer Score.
 
 (* If [path] shadows [fintype.split]: re-import so the ordinal split wins. *)
 Import fintype.
 
-(* Gdata/Outer open N_scope globally; keep nat the default here. *)
+(* All upstream scope opens are Local; keep nat the default here. *)
 Local Open Scope nat_scope.
 
 (** additive commutative monoid on [N], for big operators *)
@@ -39,7 +39,7 @@ Section AssumedData.
     {a,b,c} induced by connectivity, encoded
     0 = abc, 1 = a|bc, 2 = ab|c, 3 = ac|b, 4 = a|b|c; with its mass
     distribution over the 2^27 edge subsets (paper Lemmas 5.1--5.3;
-    same index order as [Gdata.gadgetW5] / [Outer.W14]).
+    same index order as [Outer.gadgetW5] / [Outer.W14]).
     [rconsist]: bridges our istate-clique fold code [crep] to
     [Score.ccopy] — discharged at integration; [score_dst0]/[score_dst1]
     themselves are proved in Score.v. *)

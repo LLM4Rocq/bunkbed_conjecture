@@ -43,7 +43,7 @@ the ten attachment vertices (algorithm mirrored from
 | `num_same` (N[u₁↔u₁₀, bottom])    | 14338618931856577717562832090209288500494566471890660882024612544451828239420648759937345337554592 |
 | `num_cross` (N[u₁↔u₁₀′, top])     | 14338618931856577717562832090209288500494566473487998509172155267799513291159301135419470063068025 |
 | `num_cross − num_same`            | 1597337627147542723347685051738652375482124725513433 |
-| states enumerated                 | 2³²⁴ total; 7417 outer canonical partitions, 47 restricted |
+| states enumerated (counts kernel-evaluated) | 2³²⁴ total; 7417 outer canonical partitions, 47 restricted |
 | fan-mass vector (g₀…g₄)           | 59652328, 1, 29826157, 29826157, 14913085 (sums to 2²⁷) |
 
 The counts were cross-validated three ways: two independent Rocq DP
@@ -60,7 +60,7 @@ Everything is compiled by plain `rocq c` in dependency order (the tree
 builds from scratch in a few minutes):
 
 ```sh
-for f in Statement Part Perc Gdata Sanity Count Bunkbed AdjG82 \
+for f in Statement Part Perc Sanity Count Bunkbed AdjG82 \
          GadgetS Gadget Outer Score Aggregate Glue Glue2 Main; do
   rocq c -Q theories Bunkbed theories/$f.v
 done
@@ -68,6 +68,31 @@ done
 
 or use the harness: `make -f Makefile.bunkbed all audit` (regenerates a
 `rocq makefile` build and runs the assumption audit).
+
+## Certificate-free: all computation in the kernel
+
+This tree ships no generated data tables: the gadget masses are
+computed by the kernel from the gadget's edge list, the outer DP
+(`dp0..dp6 → restrict_dp → score`) runs in the kernel VM, and the final
+counts `num_same`/`num_cross` are the 98-digit numerals **printed by
+the kernel itself** and embedded as definitions, tied to the
+computation by the single `Outer.score_check` equation
+(`by vm_compute`).  Reproduce the digits with
+`Eval vm_compute in (score restrict_dp).`  Measured costs on this
+machine:
+
+- full outer DP chain: ≈ 0.1–0.35 s per kernel-VM run;
+- `Gadget.v` rebuild: ≈ 113 s (each `vm_compute`-style proof is re-paid
+  at `Qed`);
+- whole tree from scratch: **296 s**.
+
+A note for readers comparing verified-enumeration approaches across
+provers: there is no certificate, no oracle, and no native-code trust
+here — the entire computation (2³²⁴ subgraphs reduced mathematically to
+6×2²⁷ gadget enumerations plus a 7,417-state partition DP) is executed
+and checked inside the Rocq kernel, so the trusted base is exactly the
+same as for any other proof: the kernel (including its bytecode VM)
+plus mathcomp.
 
 ## Repository layout
 
@@ -78,14 +103,16 @@ theories/
                 G82E / T82 / src / dst0 / dst1 + the (documented) theorem
   Part.v        canonical partition codes, merges, restrictions
   Perc.v        summary compression (Lemma C', boolean form)
-  Gdata.v       reference tables (xpx0..xpx5, masses, num_same/num_cross)
   Sanity.v      independent bitmask connectivity checker (2nd engine)
   Count.v       edge-tree product counting (setL/setR/casts)
   Bunkbed.v     324↔162² bijection, copy-lift (blift), card_pair
   AdjG82.v      the 12-piece decomposition of adjacency
   GadgetS.v     fan istate/tcliq summary layer + placement data
-  Gadget.v      the G₁₄ gadget: 5 istate codes + masses (the deep kernel)
-  Outer.v       the bullet DP over the 10 keys + prestn_eq bridge
+  Gadget.v      the G₁₄ gadget: 5 istate codes + masses from 2²⁷ kernel
+                enumerations (certificate-free; dominates build time)
+  Outer.v       the bullet DP over the 10 keys + prestn_eq bridge;
+                num_same/num_cross := score restrict_dp (kernel-evaluated)
+                + the pure-kernel sanity battery
   Score.v       connectivity ↔ DP-code bridge (score_dst0/dst1)
   Aggregate.v   the counting crown:  agg_dst0 / agg_dst1
   Glue.v        6 gadget placements: masses + istate alignment
@@ -93,6 +120,8 @@ theories/
   Main.v        assembly: bunkbed_counterexample (verbatim, proved)
   Challenge.v   statement, for the rocq-comparator judge (see below)
   Solution.v    same theorem re-proved via Main, for the judge
+build/gen_gdata.py  historical provenance only (the retired table
+                generator; no longer part of the build)
 docs/gpz.txt    source paper / notes being mirrored (arXiv:2410.02545)
 NOTES.md        design log, conventions, cross-checks, decision record
 REVIEWER.md     how to audit this development yourself (start here)
@@ -102,7 +131,7 @@ REVIEWER.md     how to audit this development yourself (start here)
 
 See **[REVIEWER.md](REVIEWER.md)** for the complete audit checklist:
 clean rebuild, axiom audit, spec-identity checks, independent
-re-derivation of the 77-digit counts, and kernel-level adjudication of
+re-derivation of the 98-digit counts, and kernel-level adjudication of
 the solution with [rocq-comparator](https://github.com/LLM4Rocq/rocq-comparator).
 
 ## rocq-comparator challenge

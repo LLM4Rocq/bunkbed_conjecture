@@ -9,16 +9,16 @@
       = count with score-condition on restricted codes (Score.v)
       = Σ over 12 fan selections of Π gadget masses (Count.v + Gadget.v
         + AdjG82.v product counting)
-      = DP table values (Outer.v == Gdata.v tables, vm-checked)
-      = num_same / num_cross (Gdata.v).
+      = DP table values (Outer.v, kernel-evaluated)
+      = num_same / num_cross (Outer.v, defined as computed output).
 
-    The strict inequality is `num_same < num_cross`
-    (Gdata.check_diff, diff_pos). *)
+    The strict inequality is `num_same < num_cross`, closed by
+    [vm_compute] over the in-kernel DP (certificate-free). *)
 
 From mathcomp Require Import boot finset fintype path ssralg ssrnum rat.
 From Bunkbed Require Import Statement.
 From Bunkbed Require Import Sanity.
-From Bunkbed Require Import Gdata.
+From Bunkbed Require Import Outer.
 From Bunkbed Require Import GadgetS.
 From Bunkbed Require Import Glue.
 From Bunkbed Require Import Glue2.
