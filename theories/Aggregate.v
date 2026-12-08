@@ -49,24 +49,14 @@ Variable istate : 'I_6 -> {set 'I_27} -> nat.
 Hypothesis istate_lt5 : forall (j : 'I_6) (S : {set 'I_27}),
   istate j S < 5.
 
-Definition gnmass : seq nat := [:: 59652328; 1; 29826157; 29826157; 14913085].
-
-Hypothesis fan_mass : forall (j : 'I_6) (s : nat), s < 5 ->
-  #| [set S : {set 'I_27} | istate j S == s] | =
-  nth 0 gnmass s.
-
-(** ** Mass conversions and N-sum utilities *)
+(** ** Mass order and bignum utilities *)
 
 (** the gadget masses as bignums (values far below 2^63: safe) *)
 Definition massN (s : nat) : N :=
   nth 0%N [:: 59652328; 1; 29826157; 29826157; 14913085]%N s.
 
-Lemma gnmassN (s : nat) : N.of_nat (nth 0 gnmass s) = massN s.
-Proof.
-rewrite /massN /gnmass.
-case: s => [|[|[|[|[|s']]]]]; try by vm_compute.
-by rewrite !nth_default.
-Qed.
+Hypothesis fan_mass : forall (j : 'I_6) (s : nat), s < 5 ->
+  N.of_nat #| [set S : {set 'I_27} | istate j S == s] | = massN s.
 
 (** nat <-> [N] comparison bridges (via [ltP] and [Nat2N.inj_compare]) *)
 Lemma of_nat_lt_mono (a b : nat) : (a < b) -> (N.of_nat a < N.of_nat b)%N.
@@ -741,21 +731,24 @@ Proof. by case: δ => [|[|[|[|[|δ']]]]] //=. Qed.
 
 (** fibers of the gadget state have the assumed masses *)
 Lemma card_gstate_fib (j : 'I_6) (Q : nat -> bool) :
-  #|[set A : {set 'I_27} | Q (istate j A)]|
-  = \sum_(δ <- states5 | Q δ) nth 0 gnmass δ.
+  N.of_nat #|[set A : {set 'I_27} | Q (istate j A)]|
+  = \big[N.add/0%N]_(δ <- states5 | Q δ) massN δ.
 Proof.
 have hsup : forall A : {set 'I_27},
   Q (istate j A) -> istate j A \in states5.
   by move=> A _; exact: istate_mem_states5 j A.
 have := card_group_l _ _ (fun A : {set 'I_27} => istate j A)
         (fun A => Q (istate j A)) states5 states5_uniq hsup.
-move=> ->. rewrite [RHS]big_mkcond.
+move=> ->. rewrite N2N_sum [RHS]big_mkcond.
 rewrite big_seq [RHS]big_seq. apply: eq_bigr => δ hd.
 case hq: (Q δ) => /=.
-- rewrite -(fan_mass j δ (states5_lt5 _ hd)).
-  apply: eq_card => A. rewrite !inE.
-  case hA: (istate j A == δ) => //=.
-  by rewrite (eqP hA) hq.
+- have heq : [set A : {set 'I_27} |
+               (istate j A == δ) && Q (istate j A)]
+           = [set A : {set 'I_27} | istate j A == δ].
+    apply/setP => A. rewrite !inE.
+    case hA: (istate j A == δ) => //=.
+    by rewrite (eqP hA) hq.
+  rewrite heq. exact: (fan_mass j δ (states5_lt5 _ hd)).
 - have -> : [set A : {set 'I_27} |
                (istate j A == δ) && Q (istate j A)]
             = set0.
@@ -878,8 +871,8 @@ Qed.
 
 (** mass of a leaf count, state by state *)
 Lemma tcount_Leaf (a b c o : nat) (j : 'I_6) (q c0 : seq nat) :
-  tcount (FLeaf a b c o j) q c0
-  = \sum_(σ <- states5 | hmerge q a b c σ == c0) nth 0 gnmass σ.
+  N.of_nat (tcount (FLeaf a b c o j) q c0)
+  = \big[N.add/0%N]_(σ <- states5 | hmerge q a b c σ == c0) massN σ.
 Proof.
 rewrite /tcount /=.
 rewrite (card_cast_pred _ _ (size_fan a b c o)
@@ -907,9 +900,7 @@ have step : (\big[N.add/0%N]_(qc : {: Ck 10})
      \big[N.add/0%N]_(σ <- states5 | hmerge q a b c σ == cd qc)
        (massN σ * G (cd qc)))%N.
   apply: eq_bigr => qc _.
-  rewrite (tcount_Leaf a b c o j q (cd qc)) N2N_sum big_distrlN.
-  apply: eq_bigr => σ _.
-  by rewrite gnmassN.
+  by rewrite (tcount_Leaf a b c o j q (cd qc)) big_distrlN.
 rewrite step (exchange_big_dep xpredT (fun _ _ _ _ => isT)) /pot.
 apply: eq_bigr => σ _.
 have hcσ : canon 10 (hmerge q a b c σ) by exact: canon_hmerge hq.

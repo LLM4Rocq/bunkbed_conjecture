@@ -8,6 +8,7 @@
     b~c true, never occurs by transitivity of [connect]). *)
 
 From mathcomp Require Import boot finset fintype path.
+Require Import BinNums NArith.
 From Bunkbed Require Import Statement.
 From Bunkbed Require Import AdjG82.
 From Bunkbed Require Import Part.
@@ -99,39 +100,13 @@ Definition pistate (S : {set 'I_27}) : nat :=
                 (gl_hga j) (gl_hgb j) (gl_hgc j) S.
 
 (** the five masses at placement j *)
-Lemma gl_mass0 : #|{: {S : {set 'I_27} | pistate S == 0}}| = 59652328.
+Lemma gl_massN (s : nat) (hs : s < 5) :
+  N.of_nat #|{: {S : {set 'I_27} | pistate S == s}}| =
+  nth 0%N [:: 59652328; 1; 29826157; 29826157; 14913085]%N s.
 Proof.
-exact: (Gadget.fan_mass0 n82 (fa j) (fb j) (fc j) (foff j)
+exact: (Gadget.fan_massN n82 (fa j) (fb j) (fc j) (foff j)
           (gl_hga j) (gl_hgb j) (gl_hgc j) (gl_hoff j)
-          (gl_uniq j) (gl_gai j) (gl_gbi j) (gl_gcint j) (gl_gac j)).
-Qed.
-
-Lemma gl_mass1 : #|{: {S : {set 'I_27} | pistate S == 1}}| = 1.
-Proof.
-exact: (Gadget.fan_mass1 n82 (fa j) (fb j) (fc j) (foff j)
-          (gl_hga j) (gl_hgb j) (gl_hgc j) (gl_hoff j)
-          (gl_uniq j) (gl_gai j) (gl_gbi j) (gl_gcint j) (gl_gac j)).
-Qed.
-
-Lemma gl_mass2 : #|{: {S : {set 'I_27} | pistate S == 2}}| = 29826157.
-Proof.
-exact: (Gadget.fan_mass2 n82 (fa j) (fb j) (fc j) (foff j)
-          (gl_hga j) (gl_hgb j) (gl_hgc j) (gl_hoff j)
-          (gl_uniq j) (gl_gai j) (gl_gbi j) (gl_gcint j) (gl_gac j)).
-Qed.
-
-Lemma gl_mass3 : #|{: {S : {set 'I_27} | pistate S == 3}}| = 29826157.
-Proof.
-exact: (Gadget.fan_mass3 n82 (fa j) (fb j) (fc j) (foff j)
-          (gl_hga j) (gl_hgb j) (gl_hgc j) (gl_hoff j)
-          (gl_uniq j) (gl_gai j) (gl_gbi j) (gl_gcint j) (gl_gac j)).
-Qed.
-
-Lemma gl_mass4 : #|{: {S : {set 'I_27} | pistate S == 4}}| = 14913085.
-Proof.
-exact: (Gadget.fan_mass4 n82 (fa j) (fb j) (fc j) (foff j)
-          (gl_hga j) (gl_hgb j) (gl_hgc j) (gl_hoff j)
-          (gl_uniq j) (gl_gai j) (gl_gbi j) (gl_gcint j) (gl_gac j)).
+          (gl_uniq j) (gl_gai j) (gl_gbi j) (gl_gcint j) (gl_gac j) s hs).
 Qed.
 
 (** the full 2^27 account *)

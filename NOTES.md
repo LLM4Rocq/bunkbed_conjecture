@@ -235,3 +235,56 @@ Also from the round: 16 grep-verified dead lemmas removed
 Sanity import in Main.v dropped, Score.v `proto_dp.v` ghost
 references fixed, Main.v "~10^77-digit" comment corrected (98-digit
 counts), Outer.v prestn_eq note de-mirrored.
+
+### Self-contained comparator challenge
+
+`theories/Challenge.v` no longer imports the spec: it *inlines*
+`Statement.v`'s entire definition region verbatim (nedge/ngraph,
+Section Graphs, enc, Section Bunkbed around adj_bb/count_bb/prob_bb,
+fan_edges, hyperedges, G82E, n82, T82, src/dst0/dst1), then the target
+`bunkbed_counterexample`, kept `Admitted`.  Why: auditability — the
+rocq-comparator's trusted side is one ~200-line file a human can read
+without chasing imports.  How: `Solution.v` re-declares the same
+verbatim definitions (under the comparator's shared `-top` these have
+the challenge's kernel names) and closes the identical statement with
+`exact: Main.bunkbed_counterexample` — plain kernel δ-conversion
+through the identical transparent bodies is the bridge (Statement.v
+stays the development's frozen copy of the spec).  Cons: the spec is
+triplicated (Statement + both harness files) and kept in sync manually
+— the header of `Challenge.v` carries a prominent "Mirrors
+theories/Statement.v verbatim; keep in sync" pointer, and
+`python3 build/check_sync.py` asserts the regions match byte for byte.
+`comparator-config.json` is unchanged (Admitted target ⇒
+`permit_challenge_axioms` default suffices; axiom policy stays
+`listed`/`[]` — the solution's side remains axiom-free).
+
+## Mass migration to N-of-nat (Compute-nothing bridges)
+
+Following a reviewer's architectural remark (the linking lemma must
+push `N.of_nat` inward — never evaluate `N.to_nat` back into
+unary):
+
+1. **Gadget.v**: `dstepN`/`dseqN` are a bignum-N sibling of the nat
+   chain DP; `dseqN_ofnat_spec : N.of_nat (nth 0 (dseq m) s) =
+   nth 0%N (dseqN m) s` is proved by slot induction with
+   `dseqN_S`/`dseq_S`, pure-addition dstepN mirroring the nat-side
+   literal-multiplication reduction, and `Nat2N.inj_add` transport —
+   the proof computes nothing.  Gadget.fan_massN states the five
+   masses as `N.of_nat #|…| = %N-literals`, closed by spec-rewrite +
+   one `vm_compute` on `dseqN 13` (binary, sub-second).  Gadget.v:
+   **113 s → 2.6 s** (the five unary evaluations and their Qed re-pays
+   are all gone).
+2. **Aggregate.v**: `Hypothesis fan_mass : N.of_nat #|…| = massN s`;
+   `gnmass`/`gnmassN` deleted; `card_gstate_fib`/`tcount_Leaf`
+   restated as N-valued facts via the in-tree `N2N_sum` morphism
+   (Aggregate.v:78) — only binary numbers are ever computed.
+3. **Glue.v/Main.v**: `gl_massN` (one parametrized lemma, replaces
+   the five `gl_mass0..4`) and `inst_fan_mass` forward the N-shaped
+   masses into the AssumedData section; `agg_dst0/agg_dst1` Statements
+   and the final theorem are unchanged.
+4. Also from the round: Score↔Outer shadow duplication eliminated
+   (AUD6/AUD8 HIGH item; Score now imports Outer's keys10/ithd/
+   merge3/combine/size_keys10 verbatim-shared).
+
+Result: full clean rebuild **296 s → 219 s → 129 s**.  No statement
+text changed anywhere in the trusted chain.

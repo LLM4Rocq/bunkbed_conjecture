@@ -13,24 +13,26 @@
     predicate computed by the dynamic program (see Outer.v). *)
 
 From mathcomp Require Import boot finset fintype path.
-From Bunkbed Require Import Statement Part Perc Bunkbed Sanity.
+From Bunkbed Require Import Statement Part Perc Bunkbed Sanity Outer.
 From Bunkbed Require Import AdjG82 GadgetS.
 
 Local Open Scope nat_scope.
 
 (** ** Kept keys and slot encodings *)
 
-(** kept keys of the DP (prototype [keys]) *)
+(** kept keys of the DP (prototype [keys]): the SAME literal list as
+    [Outer.keys5n] — the two must stay in sync *)
 Definition keys5 : seq nat := [:: 0; 1; 6; 8; 9]. (* u1,u2,u7,u9,u10 *)
 
-(** the kept keys as ordinals over the 10 key vertices *)
-Definition keys10 : seq 'I_10 := [seq inord k | k <- keys5].
+(** the kept keys as ordinals over the 10 key vertices: [keys10] is
+    imported from Outer.v (identical definition, hence not duplicated
+    here) *)
 
 Lemma map_val_keys10 : map val keys10 = keys5.
 Proof. by rewrite /keys10 /= !val_insubd /=. Qed.
 
-Lemma size_keys10 : size keys10 = 5.
-Proof. by []. Qed.
+(** [size_keys10 : size keys10 = 5] is imported from Outer.v
+    (identical statement, hence not duplicated here) *)
 
 Lemma hk5 : 5 = size keys10.
 Proof. by rewrite size_keys10. Qed.
@@ -80,19 +82,13 @@ have hnot : (nth 0 keys20N i == nth 0 keys20N j) = (i == j).
 by move/eqP: hv; rewrite hnot; move/eqP => ->.
 Qed.
 
-(** ** The DP's code operations (mirroring Outer.v) *)
+(** ** The DP's code operations (imported from Outer.v)
 
-(** merging the three post slots *)
-Definition merge3 (c : seq nat) : seq nat :=
-  pmerge (pmerge (pmerge c 2 3) 4 5) 6 7.   (* the 3 posts *)
-
-(** per-slot read *)
-Definition ithd (c : seq nat) (i : nat) : nat := nth 0 c i.
-
-(** interleaved disjoint union of two restricted codes:
-    slot (key i, layer l) at 2i+l, second copy labels shifted by 10 *)
-Definition combine (q1 q2 : seq nat) : seq nat :=
-  flatten [seq [:: ithd q1 i; ithd q2 i + 10] | i <- iota 0 5].
+    [merge3] (merging the three post slots), [ithd] (per-slot read)
+    and [combine] (interleaved disjoint union of two restricted
+    codes: slot (key i, layer l) at 2i+l, second copy labels shifted
+    by 10) are identical to Outer.v's definitions, from which they
+    are now imported (hence not duplicated here). *)
 
 (** ordinals of ['I_10] used by the posts and the score slots *)
 Definition o0 : 'I_10 := Ordinal (isT : 0 < 10).

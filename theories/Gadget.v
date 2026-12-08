@@ -24,6 +24,7 @@
 
 From mathcomp Require Import boot fintype finset path.
 From Bunkbed Require Import Statement Part.
+Require Import BinNums NArith.
 
 (* [path] shadows [fintype.split]: re-import so the ordinal split wins. *)
 Import fintype.
@@ -939,6 +940,58 @@ Definition dseed : seq nat := [:: 1; 1; 0; 0; 0].
 (** DP state-sequence after m steps *)
 Definition dseq (m : nat) : seq nat := iter m dstep dseed.
 
+(** ** The same chain DP over bignum N (kernel-VM fast path)
+
+    [dstepN]/[dseqN] mirror [dstep]/[dseq] literally; the forward
+    bridge [dseqN_ofnat_spec] pushes [N.of_nat] inward by induction —
+    it computes nothing.  Only [dseqN] is ever evaluated (binary
+    bignum arithmetic, sub-second in the VM); the unary-nat instance
+    [dseq 13] (~10^7.8 constructors) is never computed again. *)
+
+(** transition matrix and iterate, bignum sibling (pure-addition form
+    mirroring the nat side's literal-multiplication reduction: [2 * x]
+    iota-reduces to [x + (x + 0)], [3 * x] to [x + (x + (x + 0))] —
+    this is what lets [dseqN_ofnat_spec] close by mere conversion after
+    pushing [N.of_nat] through the additions) *)
+Definition dstepN (d : seq N) : seq N :=
+  [:: ((nth 0%N d 0 + (nth 0%N d 0 + (nth 0%N d 0 + 0))) + nth 0%N d 1 +
+         (nth 0%N d 2 + (nth 0%N d 2 + 0)))%N;
+      nth 0%N d 1;
+      (nth 0%N d 0 + (nth 0%N d 2 + (nth 0%N d 2 + 0)))%N;
+      ((nth 0%N d 1 + (nth 0%N d 3 + (nth 0%N d 3 + (nth 0%N d 3 + 0)))) +
+         (nth 0%N d 4 + (nth 0%N d 4 + 0)))%N;
+      ((nth 0%N d 1 + nth 0%N d 3) + (nth 0%N d 4 + (nth 0%N d 4 + 0)))%N].
+
+Definition dseedN : seq N := [:: 1; 1; 0; 0; 0]%N.
+Definition dseqN (m : nat) : seq N := iter m dstepN dseedN.
+
+Lemma dseqN_S (m : nat) : dseqN m.+1 = dstepN (dseqN m).
+Proof. by []. Qed.
+
+Lemma dseq_S (m : nat) : dseq m.+1 = dstep (dseq m).
+Proof. by []. Qed.
+
+Lemma dseqN_ofnat_spec (m : nat) (s : nat) :
+  N.of_nat (nth 0 (dseq m) s) = nth 0%N (dseqN m) s.
+Proof.
+move: m s. elim => [|m IHm] s.
+- case: s => [|[|[|[|[|s']]]]] //.
+  by case: s'.
+rewrite dseqN_S dseq_S /dstepN /dstep /=.
+case: s => [|[|[|[|[|s']]]]] //.
+- by rewrite !Nat2N.inj_add !IHm.
+- exact: (IHm 1).
+- by rewrite !Nat2N.inj_add !IHm.
+- by rewrite !Nat2N.inj_add !IHm.
+- by rewrite !Nat2N.inj_add !IHm.
+- by case: s'.
+Qed.
+
+(** the whole 13-step chain DP, in bignum (sub-second in the VM) *)
+Lemma dseq13N :
+  dseqN 13 = [:: 59652328; 1; 29826157; 29826157; 14913085]%N.
+Proof. by vm_compute. Qed.
+
 (** cardinal of a pred vs its set counterpart *)
 Lemma card_pred_set (T : finType) (P : pred T) :
   #|[pred x | P x]| = #|[set x | P x]|.
@@ -1638,53 +1691,20 @@ have hset :
 rewrite hset. by rewrite -card_pred_set.
 Qed.
 
-(** The 13-step chain DP evaluated ONCE in the kernel VM (bundled
-    evaluation): the five mass lemmas below rewrite with this table
-    rather than recomputing the chain each (the unary-nat states reach
-    ~10^7.8, about 6 10^7 constructors per full evaluation). *)
-Lemma dseq13E : dseq 13 = [:: 59652328; 1; 29826157; 29826157; 14913085].
-Proof. apply/eqP. by vm_compute. Qed.
+(** * The five mass identities (paper Lemmas 5.1-5.3), in bignum form
 
-(** * The five mass identities (paper Lemmas 5.1-5.3) *)
+    The masses are stated under [N.of_nat]: the chain DP is only ever
+    evaluated in its [N]-typed sibling [dseqN] (binary arithmetic,
+    sub-second), and no nat numeral beyond ~27 bits is ever computed.
+    This is the exact hypothesis shape consumed by Aggregate.fan_mass. *)
 
-Lemma fan_mass0 :
-  #|{: {S : {set 'I_(size fanE)} | istate S == 0}}| = 59652328.
+Lemma fan_massN (s : nat) (hs : s < 5) :
+  N.of_nat #|{: {S : {set 'I_(size fanE)} | istate S == s}}| =
+  nth 0%N [:: 59652328; 1; 29826157; 29826157; 14913085]%N s.
 Proof.
 have hk : (1 <= 14 <= 14) by [].
-rewrite (fan_card hk) (dp_last hk 0 (isT : is_true (0 < 5))).
-by rewrite dseq13E.
-Qed.
-
-Lemma fan_mass1 :
-  #|{: {S : {set 'I_(size fanE)} | istate S == 1}}| = 1.
-Proof.
-have hk : (1 <= 14 <= 14) by [].
-rewrite (fan_card hk) (dp_last hk 1 (isT : is_true (1 < 5))).
-by rewrite dseq13E.
-Qed.
-
-Lemma fan_mass2 :
-  #|{: {S : {set 'I_(size fanE)} | istate S == 2}}| = 29826157.
-Proof.
-have hk : (1 <= 14 <= 14) by [].
-rewrite (fan_card hk) (dp_last hk 2 (isT : is_true (2 < 5))).
-by rewrite dseq13E.
-Qed.
-
-Lemma fan_mass3 :
-  #|{: {S : {set 'I_(size fanE)} | istate S == 3}}| = 29826157.
-Proof.
-have hk : (1 <= 14 <= 14) by [].
-rewrite (fan_card hk) (dp_last hk 3 (isT : is_true (3 < 5))).
-by rewrite dseq13E.
-Qed.
-
-Lemma fan_mass4 :
-  #|{: {S : {set 'I_(size fanE)} | istate S == 4}}| = 14913085.
-Proof.
-have hk : (1 <= 14 <= 14) by [].
-rewrite (fan_card hk) (dp_last hk 4 (isT : is_true (4 < 5))).
-by rewrite dseq13E.
+rewrite (fan_card hk) (dp_last hk s hs) (dseqN_ofnat_spec 13 s).
+by rewrite dseq13N.
 Qed.
 
 (** the full cube has [2^27] subsets *)

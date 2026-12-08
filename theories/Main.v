@@ -124,8 +124,8 @@ Qed.
 
 (** the five masses match the G14 dynamic program *)
 Lemma inst_fan_mass (j : 'I_6) (s : nat) : s < 5 ->
-  #| [set S : {set 'I_27} | GadgetS.istate6 j S == s] | =
-  nth 0 Aggregate.gnmass s.
+  N.of_nat #| [set S : {set 'I_27} | GadgetS.istate6 j S == s] | =
+  Aggregate.massN s.
 Proof.
 move=> hs; move: hs.
 case: s => [|[|[|[|[|s']]]]] hs //=.
@@ -133,27 +133,27 @@ case: s => [|[|[|[|[|s']]]]] hs //=.
           = #| [set S : {set 'I_27} | Glue.pistate j S == 0] |.
     apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
   rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
-  exact: (Glue.gl_mass0 j).
+  exact: (Glue.gl_massN j _ hs).
 - have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 1] |
           = #| [set S : {set 'I_27} | Glue.pistate j S == 1] |.
     apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
   rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
-  exact: (Glue.gl_mass1 j).
+  exact: (Glue.gl_massN j _ hs).
 - have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 2] |
           = #| [set S : {set 'I_27} | Glue.pistate j S == 2] |.
     apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
   rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
-  exact: (Glue.gl_mass2 j).
+  exact: (Glue.gl_massN j _ hs).
 - have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 3] |
           = #| [set S : {set 'I_27} | Glue.pistate j S == 3] |.
     apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
   rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
-  exact: (Glue.gl_mass3 j).
+  exact: (Glue.gl_massN j _ hs).
 - have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 4] |
           = #| [set S : {set 'I_27} | Glue.pistate j S == 4] |.
     apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
   rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
-  exact: (Glue.gl_mass4 j).
+  exact: (Glue.gl_massN j _ hs).
 Qed.
 
 (** The counterexample to the bunkbed conjecture (Remark 4.2 of
