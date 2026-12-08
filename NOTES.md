@@ -84,25 +84,56 @@ So at the end:
   card_pair. **INFRA DONE**; objective chain next.
 * Main.v  — sanity facts, final theorem, transfer into Statement.
 
-## Current status (Dec 7, late day 3)
+## Final status (Dec 8) — COMPLETE
 
-- Statement.v: frozen; only `bunkbed_counterexample` Admitted (substituted at end).
-- **DONE**: Part.v (codes, pmerge, prest/restriction), Perc.v (sunion, summ_compress, twin compression), Gdata.v (tables+N), Bunkbed.v (pair bijection, card_pair, copy-lift), Sanity.v (bitmask sanity), Outer.v (DP port + xpx mirrors + key14 adjudication), Count.v (etree/tG82 products).
-- **Main.v plumbing done**: prob_lt_of_counts, N2Nat_lt, counts_lt, bunkbed_main modulo the two aggregation hypotheses `agg_dst0/agg_dst1`.
-- **DONE (also)**: AdjG82.v, GadgetS.v (istate/tcliq/fan_summ6), Outer.v restrict/score + prestn_eq, Score.v (score_dst0/dst1 axiom-clean).
-- **IN FLIGHT**: Gadget.v (fan masses, C2), Aggregate.v (counting crown → agg_dst0/agg_dst1, D3).
-- **Remaining solo**: rconsist glue (Score.ccopy vs Aggregate.crep classes, canon_eq route), integration + endgame assembly + audit.
-- Remaining solo work: hypothesis discharge in Main.v (instantiate Section Aggregate), Statement.v theorem substitution, NOTES.md finalization, axiom audit.
-- Interfaces pinned: score slots (key i, layer l) ↦ 2i+l on restricted keys [0;1;6;8;9]; merge3 = post pmerges (2,3),(4,5),(6,7); score reads slots 0 vs 8 (dst2-same) / 0 vs 9 (cross); N-side arithmetic for all leaves > 1e8 (nat VM wraps 2^63).
+Every planned library is finished, compiled (`rocq c -Q theories Bunkbed`,
+Rocq 9.3.0), and committed; the from-scratch DAG build is clean:
 
-## Status
+- **Statement.v** (spec, frozen; definitions byte-identical from day 1),
+  Part.v, Perc.v, Gdata.v, Sanity.v, Count.v, Bunkbed.v, AdjG82.v,
+  GadgetS.v, Gadget.v (fan G14 masses 59652328/1/29826157/29826157/
+  14913085 + total 2^27), Outer.v (DP + score + prestn_eq), Score.v
+  (connect-to-code bridge), Aggregate.v (counting crown:
+  `agg_dst0/agg_dst1`, 142 decls), Glue.v (placement masses +
+  istate alignment), Glue2.v (rconsist: DP fold-code = copy clique
+  code), Main.v (assembly).
 
-- Statement.v: done, committed, data sanity-checked by vm_compute
-  (162 edges, 324 horizontal, 3 posts, well-formed, simple).
-- Algorithm validated end-to-end in Rocq (plain vm_compute, unverified
-  prototype) against an independent Python reimplementation: identical
-  N_same / N_cross.
-- Next: Part.v / Perc.v infrastructure.
+- **`Main.bunkbed_counterexample`** — the verbatim Statement.v
+  statement, proved: `prob_bb n82 G82E T82 src dst0 <
+  prob_bb n82 G82E T82 src dst1` via
+  `bunkbed_main (agg_dst0 istate6 ..) (agg_dst1 istate6 ..)` with the
+  Aggregate hypotheses instantiated by `inst_istate_lt5` (GadgetS.
+  istate_range), `inst_fan_mass` (Glue.gl_mass0..4 normalized through
+  `card_pred_set` + `card_sig` and `Glue.istate_align`), and
+  `Glue2.rconsist`.
+
+- Statement.v endgame applied per the decision above: the trailing
+  `Proof. Admitted.` was replaced by a documentation pointer; the
+  single source of truth for the statement is Main.v.  No Admitted /
+  admit / Axiom / Parameter / Abort anywhere in the tree (grep-clean).
+
+## Glue2.rconsist — the last bridge (design note)
+
+`crep istate6 S b` (Aggregate's DP fold over the 6-leaf fan tree, one
+`hmerge` per fan) = `ccopy S b` (Score's `c_of_rel` of the 10-key
+clique-union).  Proof route: both codes are canonical partitions of
+the ten keys with the same class relation, so `Part.canon_eq` applies
+(`ClassE`):
+
+* `hmerge_one`/`hmerge_scls`: one pmerge adds exactly a pair-edge to
+  the class connectivity (via `Score.scls_pmerge_conn`); σ-case bash,
+  with the b-c pair in state abc recovered by transitivity.
+* `tcode_scls`: the classes of the folded code are the connectivity
+  of the runion of the per-leaf pair relations (induction over the
+  fan tree with connect/runion toolkit:
+  `connect_runion_idemL/congrL/congrR/assoc/disc`).
+* `iclq_tcliq_conn σ`: the pair-relation and GadgetS's `tcliq`
+  (transported to the ten keys) have the same connectivity (ord3E
+  9-point case bashes).
+* `piece_eq0..5`: the j-th `tsplit` leaf of the tG82 product equals
+  `fan_sel` (setL/setR/cast membership chains + ord_inj value work).
+* the discrete base code is absorbed (`connect_runion_disc`), the
+  six keyTcliq leaves are folded against `exists6`/`RB82`/`SZ10`.
 
 ## Deviations / decisions log
 

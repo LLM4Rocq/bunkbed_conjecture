@@ -173,6 +173,16 @@ Definition src : 'I_(2 * n82) := insubd ord0 (enc 0 false).   (* (u_1, bottom) *
 Definition dst0 : 'I_(2 * n82) := insubd ord0 (enc 9 false). (* (u_10, bottom) *)
 Definition dst1 : 'I_(2 * n82) := insubd ord0 (enc 9 true).  (* (u_10, top) *)
 
-Theorem bunkbed_counterexample :
-  (prob_bb n82 G82E T82 src dst0 < prob_bb n82 G82E T82 src dst1)%R.
-Proof. Admitted.  (* proof in Main.v (substituted at project end) *)
+(** The final theorem lives, verbatim and fully proved, in
+    [Main.v] as [Main.bunkbed_counterexample]:
+
+    Theorem bunkbed_counterexample :
+      (prob_bb n82 G82E T82 src dst0
+       < prob_bb n82 G82E T82 src dst1)%R.
+
+    It is stated here in the documentation only: Statement.v is the
+    spec shared by every proof file, so the proof (which requires all
+    of them) cannot be given here without an import cycle.  The
+    statement above was frozen before any proof work began and has
+    never been weakened; the identical text in Main.v is checked
+    axiom-free by rocq c (see NOTES.md, "Endgame"). *)
