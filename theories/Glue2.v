@@ -735,3 +735,225 @@ apply: ord_inj.
 rewrite !val_cast_ord /=.
 rewrite (inordK (isT : 5 < 6)). by [].
 Qed.
+
+(** the leaf-relations of the G82 fan tree, unrolled *)
+Lemma iclqf_ftG82_any (P : tprod (etree_of Aggregate.ftG82)) :
+  iclqf Aggregate.ftG82 P =
+  runion (iclq 1 0 2 (GadgetS.istate6 (inord 0)
+           (cast_ord_set (size_fan 1 0 2 10) P.1)))
+  (runion (iclq 1 3 4 (GadgetS.istate6 (inord 1)
+           (cast_ord_set (size_fan 1 3 4 22) P.2.1)))
+  (runion (iclq 6 4 5 (GadgetS.istate6 (inord 2)
+           (cast_ord_set (size_fan 6 4 5 34) P.2.2.1)))
+  (runion (iclq 6 3 7 (GadgetS.istate6 (inord 3)
+           (cast_ord_set (size_fan 6 3 7 46) P.2.2.2.1)))
+  (runion (iclq 8 2 5 (GadgetS.istate6 (inord 4)
+           (cast_ord_set (size_fan 8 2 5 58) P.2.2.2.2.1)))
+          (iclq 8 7 9 (GadgetS.istate6 (inord 5)
+           (cast_ord_set (size_fan 8 7 9 70) P.2.2.2.2.2))))))).
+Proof. by []. Qed.
+
+(** attachment naturals of the six placements, literally *)
+Lemma hfa0 : GadgetS.fa (inord 0 : 'I_6) = 1.
+Proof. by rewrite (inord_val (Ordinal (isT : 0 < 6))). Qed.
+Lemma hfa1 : GadgetS.fa (inord 1 : 'I_6) = 1.
+Proof. by rewrite (inord_val (Ordinal (isT : 1 < 6))). Qed.
+Lemma hfa2 : GadgetS.fa (inord 2 : 'I_6) = 6.
+Proof. by rewrite (inord_val (Ordinal (isT : 2 < 6))). Qed.
+Lemma hfa3 : GadgetS.fa (inord 3 : 'I_6) = 6.
+Proof. by rewrite (inord_val (Ordinal (isT : 3 < 6))). Qed.
+Lemma hfa4 : GadgetS.fa (inord 4 : 'I_6) = 8.
+Proof. by rewrite (inord_val (Ordinal (isT : 4 < 6))). Qed.
+Lemma hfa5 : GadgetS.fa (inord 5 : 'I_6) = 8.
+Proof. by rewrite (inord_val (Ordinal (isT : 5 < 6))). Qed.
+
+Lemma hfb0 : GadgetS.fb (inord 0 : 'I_6) = 0.
+Proof. by rewrite (inord_val (Ordinal (isT : 0 < 6))). Qed.
+Lemma hfb1 : GadgetS.fb (inord 1 : 'I_6) = 3.
+Proof. by rewrite (inord_val (Ordinal (isT : 1 < 6))). Qed.
+Lemma hfb2 : GadgetS.fb (inord 2 : 'I_6) = 4.
+Proof. by rewrite (inord_val (Ordinal (isT : 2 < 6))). Qed.
+Lemma hfb3 : GadgetS.fb (inord 3 : 'I_6) = 3.
+Proof. by rewrite (inord_val (Ordinal (isT : 3 < 6))). Qed.
+Lemma hfb4 : GadgetS.fb (inord 4 : 'I_6) = 2.
+Proof. by rewrite (inord_val (Ordinal (isT : 4 < 6))). Qed.
+Lemma hfb5 : GadgetS.fb (inord 5 : 'I_6) = 7.
+Proof. by rewrite (inord_val (Ordinal (isT : 5 < 6))). Qed.
+
+Lemma hfc0 : GadgetS.fc (inord 0 : 'I_6) = 2.
+Proof. by rewrite (inord_val (Ordinal (isT : 0 < 6))). Qed.
+Lemma hfc1 : GadgetS.fc (inord 1 : 'I_6) = 4.
+Proof. by rewrite (inord_val (Ordinal (isT : 1 < 6))). Qed.
+Lemma hfc2 : GadgetS.fc (inord 2 : 'I_6) = 5.
+Proof. by rewrite (inord_val (Ordinal (isT : 2 < 6))). Qed.
+Lemma hfc3 : GadgetS.fc (inord 3 : 'I_6) = 7.
+Proof. by rewrite (inord_val (Ordinal (isT : 3 < 6))). Qed.
+Lemma hfc4 : GadgetS.fc (inord 4 : 'I_6) = 5.
+Proof. by rewrite (inord_val (Ordinal (isT : 4 < 6))). Qed.
+Lemma hfc5 : GadgetS.fc (inord 5 : 'I_6) = 9.
+Proof. by rewrite (inord_val (Ordinal (isT : 5 < 6))). Qed.
+
+(** ** the class correspondence *)
+
+Lemma ClassE (S : {set 'I_(size (horiz_of G82E))}) (b : bool)
+      (i j : 'I_10) :
+  scls (Aggregate.crep GadgetS.istate6 S b) i j =
+  scls (Score.ccopy S b) i j.
+Proof.
+rewrite /Aggregate.crep /Aggregate.ccode /Score.ccopy.
+have hsf : tSAFE Aggregate.ftG82 by [].
+set COP := copyset G82E S b.
+set PTS := tsplit tG82 (cast_ord_set Aggregate.esz COP).
+rewrite (tcode_scls Aggregate.ftG82 Outer.disc10 PTS i j hsf).
+rewrite (connect_runion_disc _ i j).
+rewrite (iclqf_ftG82_any PTS).
+rewrite (piece_eq0 COP) (piece_eq1 COP) (piece_eq2 COP)
+        (piece_eq3 COP) (piece_eq4 COP) (piece_eq5 COP).
+have e0 : forall s, iclq 1 0 2 s =
+    iclq (GadgetS.fa (inord 0)) (GadgetS.fb (inord 0))
+         (GadgetS.fc (inord 0)) s.
+  move=> s. by rewrite hfa0 hfb0 hfc0.
+have e1 : forall s, iclq 1 3 4 s =
+    iclq (GadgetS.fa (inord 1)) (GadgetS.fb (inord 1))
+         (GadgetS.fc (inord 1)) s.
+  move=> s. by rewrite hfa1 hfb1 hfc1.
+have e2 : forall s, iclq 6 4 5 s =
+    iclq (GadgetS.fa (inord 2)) (GadgetS.fb (inord 2))
+         (GadgetS.fc (inord 2)) s.
+  move=> s. by rewrite hfa2 hfb2 hfc2.
+have e3 : forall s, iclq 6 3 7 s =
+    iclq (GadgetS.fa (inord 3)) (GadgetS.fb (inord 3))
+         (GadgetS.fc (inord 3)) s.
+  move=> s. by rewrite hfa3 hfb3 hfc3.
+have e4 : forall s, iclq 8 2 5 s =
+    iclq (GadgetS.fa (inord 4)) (GadgetS.fb (inord 4))
+         (GadgetS.fc (inord 4)) s.
+  move=> s. by rewrite hfa4 hfb4 hfc4.
+have e5 : forall s, iclq 8 7 9 s =
+    iclq (GadgetS.fa (inord 5)) (GadgetS.fb (inord 5))
+         (GadgetS.fc (inord 5)) s.
+  move=> s. by rewrite hfa5 hfb5 hfc5.
+rewrite e0 e1 e2 e3 e4 e5.
+set σ0 := GadgetS.istate6 (inord 0) (fan_sel COP (inord 0)).
+set σ1 := GadgetS.istate6 (inord 1) (fan_sel COP (inord 1)).
+set σ2 := GadgetS.istate6 (inord 2) (fan_sel COP (inord 2)).
+set σ3 := GadgetS.istate6 (inord 3) (fan_sel COP (inord 3)).
+set σ4 := GadgetS.istate6 (inord 4) (fan_sel COP (inord 4)).
+set σ5 := GadgetS.istate6 (inord 5) (fan_sel COP (inord 5)).
+set KT0 := keyTcliq (inord 0) σ0.
+set KT1 := keyTcliq (inord 1) σ1.
+set KT2 := keyTcliq (inord 2) σ2.
+set KT3 := keyTcliq (inord 3) σ3.
+set KT4 := keyTcliq (inord 4) σ4.
+set KT5 := keyTcliq (inord 5) σ5.
+set L0 := iclq (GadgetS.fa (inord 0)) (GadgetS.fb (inord 0))
+             (GadgetS.fc (inord 0)) σ0.
+set L1 := iclq (GadgetS.fa (inord 1)) (GadgetS.fb (inord 1))
+             (GadgetS.fc (inord 1)) σ1.
+set L2 := iclq (GadgetS.fa (inord 2)) (GadgetS.fb (inord 2))
+             (GadgetS.fc (inord 2)) σ2.
+set L3 := iclq (GadgetS.fa (inord 3)) (GadgetS.fb (inord 3))
+             (GadgetS.fc (inord 3)) σ3.
+set L4 := iclq (GadgetS.fa (inord 4)) (GadgetS.fb (inord 4))
+             (GadgetS.fc (inord 4)) σ4.
+set L5 := iclq (GadgetS.fa (inord 5)) (GadgetS.fb (inord 5))
+             (GadgetS.fc (inord 5)) σ5.
+have E4 : forall x y : 'I_10, connect (runion L4 L5) x y =
+    connect (runion KT4 KT5) x y.
+  move=> x y.
+  rewrite (connect_runion_congrL 10 _ _ _
+           (iclq_tcliq_conn (inord 4) σ4) x y).
+  exact: (connect_runion_congrR 10 _ _ _
+          (iclq_tcliq_conn (inord 5) σ5) x y).
+have E3 : forall x y : 'I_10, connect (runion L3 (runion L4 L5)) x y =
+    connect (runion KT3 (runion KT4 KT5)) x y.
+  move=> x y.
+  rewrite (connect_runion_congrL 10 _ _ _
+           (iclq_tcliq_conn (inord 3) σ3) x y).
+  exact: (connect_runion_congrR 10 _ _ _ E4 x y).
+have E2 : forall x y : 'I_10,
+    connect (runion L2 (runion L3 (runion L4 L5))) x y =
+    connect (runion KT2 (runion KT3 (runion KT4 KT5))) x y.
+  move=> x y.
+  rewrite (connect_runion_congrL 10 _ _ _
+           (iclq_tcliq_conn (inord 2) σ2) x y).
+  exact: (connect_runion_congrR 10 _ _ _ E3 x y).
+have E1 : forall x y : 'I_10,
+    connect (runion L1 (runion L2 (runion L3 (runion L4 L5)))) x y =
+    connect (runion KT1 (runion KT2 (runion KT3 (runion KT4 KT5)))) x y.
+  move=> x y.
+  rewrite (connect_runion_congrL 10 _ _ _
+           (iclq_tcliq_conn (inord 1) σ1) x y).
+  exact: (connect_runion_congrR 10 _ _ _ E2 x y).
+have E0 : forall x y : 'I_10,
+    connect (runion L0 (runion L1 (runion L2 (runion L3
+              (runion L4 L5))))) x y =
+    connect (runion KT0 (runion KT1 (runion KT2 (runion KT3
+              (runion KT4 KT5))))) x y.
+  move=> x y.
+  rewrite (connect_runion_congrL 10 _ _ _
+           (iclq_tcliq_conn (inord 0) σ0) x y).
+  exact: (connect_runion_congrR 10 _ _ _ E1 x y).
+rewrite (E0 i j).
+rewrite (Part.scls_c_of_rel 10 (Score.SZ10 S b)
+         (Score.SZ10_sym S b) i j).
+have hbr (jf : 'I_6) (s : nat) (x y : 'I_10) :
+    keyTcliq jf s x y = tcliq82 jf s (Score.w10 x) (Score.w10 y).
+  rewrite /keyTcliq /Score.tcliq82 /=.
+  apply: eq_existsb => ix. apply: eq_existsb => kx.
+  by rewrite vtx6_w10 vtx6_w10.
+have hpt : forall x y : 'I_10,
+    (runion KT0 (runion KT1 (runion KT2 (runion KT3
+      (runion KT4 KT5))))) x y = Score.SZ10 S b x y.
+  move=> x y. apply/idP/idP.
+  - move=> h. rewrite /Score.SZ10 /= /Score.RB82 /=.
+    move: h. rewrite /runion /=.
+    move/orP => [h0| h]; first by
+      (apply/existsP; exists (inord 0);
+       rewrite -(hbr (inord 0) σ0 x y); exact: h0).
+    move/orP: h => [h1| h]; first by
+      (apply/existsP; exists (inord 1);
+       rewrite -(hbr (inord 1) σ1 x y); exact: h1).
+    move/orP: h => [h2| h]; first by
+      (apply/existsP; exists (inord 2);
+       rewrite -(hbr (inord 2) σ2 x y); exact: h2).
+    move/orP: h => [h3| h]; first by
+      (apply/existsP; exists (inord 3);
+       rewrite -(hbr (inord 3) σ3 x y); exact: h3).
+    move/orP: h => [h4| h5]; first by
+      (apply/existsP; exists (inord 4);
+       rewrite -(hbr (inord 4) σ4 x y); exact: h4).
+    apply/existsP; exists (inord 5).
+    rewrite -(hbr (inord 5) σ5 x y); exact: h5.
+  - move/existsP => [jf hj]. rewrite /runion /=.
+    move: (ord6E jf) hj => [->|[->|[->|[->|[->|->]]]]] hj.
+    + rewrite /Score.istate6 -/COP -/σ0 in hj.
+      rewrite /KT0. rewrite -hbr in hj.
+      by rewrite hj ?orTb ?orbT.
+    + rewrite /Score.istate6 -/COP -/σ1 in hj.
+      rewrite /KT1. rewrite -hbr in hj.
+      by rewrite hj ?orTb ?orbT.
+    + rewrite /Score.istate6 -/COP -/σ2 in hj.
+      rewrite /KT2. rewrite -hbr in hj.
+      by rewrite hj ?orTb ?orbT.
+    + rewrite /Score.istate6 -/COP -/σ3 in hj.
+      rewrite /KT3. rewrite -hbr in hj.
+      by rewrite hj ?orTb ?orbT.
+    + rewrite /Score.istate6 -/COP -/σ4 in hj.
+      rewrite /KT4. rewrite -hbr in hj.
+      by rewrite hj ?orTb ?orbT.
+    + rewrite /Score.istate6 -/COP -/σ5 in hj.
+      rewrite /KT5. rewrite -hbr in hj.
+      by rewrite hj ?orTb ?orbT.
+exact: (connect_congr 10 _ _ hpt i j).
+Qed.
+
+(** the DP fold-code equals the copy's clique code *)
+Lemma rconsist (S : {set 'I_(size (horiz_of G82E))}) (b : bool) :
+  Aggregate.crep GadgetS.istate6 S b = Score.ccopy S b.
+Proof.
+apply: (Part.canon_eq 10 _ _
+        (Aggregate.canon_ccode GadgetS.istate6 (copyset G82E S b))
+        (Score.canon_ccopy S b)).
+exact: ClassE.
+Qed.
