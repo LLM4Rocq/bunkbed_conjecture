@@ -549,3 +549,73 @@ case: σ => [|[|[|[|σ']]]].
 - exact: iclq_tcliq_conn3.
 - exact: iclq_tcliq_conn4.
 Qed.
+
+(** attachment vertices are keys (below 10) *)
+Lemma avtx_lt10 (jf : 'I_6) (ix : 'I_3) : avtx jf ix < 10.
+Proof.
+move: ix => [[|[|[|ii]]] hi] /=.
+- exact: (Glue.hyperedge_lt10_a jf).
+- exact: (Glue.hyperedge_lt10_b jf).
+- exact: (Glue.hyperedge_lt10_c jf).
+by exfalso; move: hi; rewrite !ltnS ltn0.
+Qed.
+
+(** the w10-lifted tcliq82 attachment test equals the keyTcliq one *)
+(** ordinal equality is value equality *)
+Lemma ord_eq_val (n : nat) (u v : 'I_n) :
+  (u == v) = ((u : nat) == (v : nat)).
+Proof. by []. Qed.
+
+(** the w10-lifted tcliq82 attachment test equals the keyTcliq one *)
+Lemma vtx6_w10 (jf : 'I_6) (ix : 'I_3) (x : 'I_10) :
+  (GadgetS.vtx6 jf ix == Score.w10 x) = (kord (avtx jf ix) == x).
+Proof.
+have hv1 : (GadgetS.vtx6 jf ix : nat) = avtx jf ix.
+  move: (ord3E ix) => [->|[->|->]] /=; by [].
+have hv2 : (Score.w10 x : nat) = x by [].
+have hv3 : (kord (avtx jf ix) : nat) = avtx jf ix.
+  rewrite /kord.
+  move: (ord3E ix) => [->|[->|->]] /=.
+  - exact: (inordK (Glue.hyperedge_lt10_a jf)).
+  - exact: (inordK (Glue.hyperedge_lt10_b jf)).
+  - exact: (inordK (Glue.hyperedge_lt10_c jf)).
+by rewrite !ord_eq_val hv1 hv2 hv3.
+Qed.
+
+(** the six ordinals of 'I_6 *)
+Lemma ord6E (jf : 'I_6) :
+  jf = inord 0 \/ jf = inord 1 \/ jf = inord 2 \/
+  jf = inord 3 \/ jf = inord 4 \/ jf = inord 5.
+Proof.
+case: jf => [[|[|[|[|[|[|jj]]]]]]] hb.
+- left. by rewrite (inord_val (Ordinal hb)).
+- right; left. by rewrite (inord_val (Ordinal hb)).
+- right; right; left. by rewrite (inord_val (Ordinal hb)).
+- right; right; right; left. by rewrite (inord_val (Ordinal hb)).
+- right; right; right; right; left. by rewrite (inord_val (Ordinal hb)).
+- right; right; right; right; right. by rewrite (inord_val (Ordinal hb)).
+by exfalso; move: hb; rewrite !ltnS ltn0.
+Qed.
+
+(** exists over 'I_6 as an explicit disjunction *)
+Lemma exists6 (F : 'I_6 -> bool) :
+  [exists jf : 'I_6, F jf] =
+  (F (inord 0) || F (inord 1) || F (inord 2) ||
+   F (inord 3) || F (inord 4) || F (inord 5)).
+Proof.
+apply/idP/idP.
+- move/existsP => [jf hj].
+  move: (ord6E jf) => [e|[e|[e|[e|[e|e]]]]]; rewrite e in hj;
+    by rewrite hj ?orTb ?orbT.
+- move=> h. move/orP: h => [h0| h5]; last first.
+    apply/existsP; exists (inord 5); exact: h5.
+  move/orP: h0 => [hk| h4]; last by
+    (apply/existsP; exists (inord 4); exact: h4).
+  move/orP: hk => [hk| h3]; last by
+    (apply/existsP; exists (inord 3); exact: h3).
+  move/orP: hk => [hk| h2]; last by
+    (apply/existsP; exists (inord 2); exact: h2).
+  move/orP: hk => [h0x| h1x].
+  + apply/existsP; exists (inord 0); exact: h0x.
+  + apply/existsP; exists (inord 1); exact: h1x.
+Qed.
