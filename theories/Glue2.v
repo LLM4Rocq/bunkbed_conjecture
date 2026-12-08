@@ -228,3 +228,324 @@ elim: t c0 p i j => [a b c o jf|l IHl r IHr] c0 p i j /= hsafe.
   by rewrite (connect_runion_assoc 10 (rcls 10 c0) (iclqf l p.1)
               (iclqf r p.2) i j).
 Qed.
+
+(** ** Phase C — from the DP fold to the copy's clique-union *)
+
+(** pointwise-equal relations have the same connectivity *)
+Lemma connect_congr (k : nat) (r r' : rel 'I_k) :
+  (forall x y, r x y = r' x y) -> connect r =2 connect r'.
+Proof.
+move=> heq u v. apply/idP/idP; move=> h.
+- have sub : forall x y : 'I_k, r x y -> connect r' x y.
+    move=> x y hxy. rewrite (heq x y) in hxy. exact: connect1 hxy.
+  exact: (connect_subT _ _ sub u v h).
+- have sub : forall x y : 'I_k, r' x y -> connect r x y.
+    move=> x y hxy. rewrite -(heq x y) in hxy. exact: connect1 hxy.
+  exact: (connect_subT _ _ sub u v h).
+Qed.
+
+(** congruence of connect-union in the right argument *)
+Lemma connect_runion_congrR (k : nat) (P R R' : rel 'I_k) :
+  (forall x y, connect R x y = connect R' x y) ->
+  connect (runion P R) =2 connect (runion P R').
+Proof.
+move=> hRC u v. apply/idP/idP.
+- move=> h.
+  have sA : forall x y : 'I_k, P x y -> connect (runion P R') x y.
+    move=> x y hxy. apply: connect1. by rewrite /runion /= hxy.
+  have sB : forall x y : 'I_k, R x y -> connect (runion P R') x y.
+    move=> x y hxy. have h1 : connect R x y by apply: connect1.
+    have h2 : connect R' x y by rewrite -(hRC x y).
+    exact: (connect_monoT _ _ (sub_sunion_r P R') x y h2).
+  exact: (connect_sunion_subT P R (runion P R') sA sB u v h).
+- move=> h.
+  have sA : forall x y : 'I_k, P x y -> connect (runion P R) x y.
+    move=> x y hxy. apply: connect1. by rewrite /runion /= hxy.
+  have sB : forall x y : 'I_k, R' x y -> connect (runion P R) x y.
+    move=> x y hxy. have h1 : connect R' x y by apply: connect1.
+    have h2 : connect R x y by rewrite (hRC x y).
+    exact: (connect_monoT _ _ (sub_sunion_r P R) x y h2).
+  exact: (connect_sunion_subT P R' (runion P R) sA sB u v h).
+Qed.
+
+(** the discrete code has diagonal classes *)
+Lemma scls_disc10 (x y : 'I_10) : scls Outer.disc10 x y = (x == y).
+Proof.
+rewrite /scls /Outer.disc10.
+rewrite (nth_iota 0 0 (ltn_ord x)) (nth_iota 0 0 (ltn_ord y)).
+by [].
+Qed.
+
+(** the discrete base code is absorbed in a union *)
+Lemma connect_runion_disc (X : rel 'I_10) (i j : 'I_10) :
+  connect (runion (rcls 10 Outer.disc10) X) i j = connect X i j.
+Proof.
+apply/idP/idP.
+- move=> h.
+  have sA : forall x y : 'I_10, rcls 10 Outer.disc10 x y ->
+      connect X x y.
+    move=> x y hxy.
+    have hx : x = y.
+      move: hxy; rewrite /rcls /= scls_disc10 => /eqP hx.
+      exact: hx.
+    rewrite hx. exact: connect0.
+  have sB : forall x y : 'I_10, X x y -> connect X x y.
+    move=> x y hxy. exact: connect1 hxy.
+  exact: (connect_sunion_subT (rcls 10 Outer.disc10) X X sA sB i j h).
+- move=> h.
+  exact: (connect_monoT _ _ (sub_sunion_r (rcls 10 Outer.disc10) X)
+          i j h).
+Qed.
+
+(** nat-level attachment vertices of hyperedge jf *)
+Definition avtx (jf : 'I_6) (ix : 'I_3) : nat :=
+  nth (GadgetS.fa jf)
+      [:: GadgetS.fa jf; GadgetS.fb jf; GadgetS.fc jf] ix.
+
+(** the tcliq clique of leaf jf transported to the ten keys *)
+Definition keyTcliq (jf : 'I_6) (s : nat) : rel 'I_10 :=
+  [rel x y : 'I_10 | [exists ix : 'I_3,
+     [exists kx : 'I_3,
+        (kord (avtx jf ix) == x) && (kord (avtx jf kx) == y)
+        && tcliq s ix kx]]].
+
+Lemma iclq_tcliq_conn0 (jf : 'I_6) (i j : 'I_10) :
+  connect (iclq (GadgetS.fa jf) (GadgetS.fb jf) (GadgetS.fc jf) 0) i j =
+  connect (keyTcliq jf 0) i j.
+Proof.
+set VA := GadgetS.fa jf. set VB := GadgetS.fb jf. set VC := GadgetS.fc jf.
+set R := runion (rpair (kord VA) (kord VB)) (rpair (kord VA) (kord VC)).
+have ktE (ix kx : 'I_3) :
+    keyTcliq jf 0 (kord (avtx jf ix)) (kord (avtx jf kx)).
+  apply/existsP. exists ix. apply/existsP. exists kx.
+  rewrite !eqxx /=. by rewrite /tcliq /= orbT.
+have eR : iclq VA VB VC 0 = R by [].
+rewrite eR.
+apply/idP/idP.
+- move=> h.
+  have sA : forall x y : 'I_10, rpair (kord VA) (kord VB) x y ->
+      connect (keyTcliq jf 0) x y.
+    move=> x y. rewrite /rpair /= => /orP [/andP [hx hy]|/andP [hx hy]].
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE o30 o31).
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE o31 o30).
+  have sB : forall x y : 'I_10, rpair (kord VA) (kord VC) x y ->
+      connect (keyTcliq jf 0) x y.
+    move=> x y. rewrite /rpair /= => /orP [/andP [hx hy]|/andP [hx hy]].
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE o30 o32).
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE o32 o30).
+  exact: (connect_sunion_subT (rpair (kord VA) (kord VB))
+          (rpair (kord VA) (kord VC)) (keyTcliq jf 0) sA sB i j h).
+- move=> h.
+  have sub : forall x y : 'I_10, keyTcliq jf 0 x y -> connect R x y.
+    move=> x y. rewrite /keyTcliq /= => /existsP [ix /existsP [kx hxk]].
+    move: hxk => /andP [/andP [hx hy] ht].
+    rewrite -(eqP hx) -(eqP hy).
+    move: (ord3E ix) (ord3E kx) => [->|[->|->]] [->|[->|->]] /=.
+    + exact: connect0.
+    + apply: connect1. by rewrite /R /runion /= /rpair /= !eqxx ?orbT ?orTb.
+    + apply: connect1. by rewrite /R /runion /= /rpair /= !eqxx ?orbT ?orTb.
+    + apply: connect1. by rewrite /R /runion /= /rpair /= !eqxx ?orbT ?orTb.
+    + exact: connect0.
+    + have h1 : connect R (kord VB) (kord VA).
+        apply: connect1.
+        by rewrite /R /runion /= /rpair /= !eqxx ?orbT ?orTb.
+      have h2 : connect R (kord VA) (kord VC).
+        apply: connect1.
+        by rewrite /R /runion /= /rpair /= !eqxx ?orbT ?orTb.
+      exact: (connect_trans (y:=kord VA) h1 h2).
+    + apply: connect1. by rewrite /R /runion /= /rpair /= !eqxx ?orbT ?orTb.
+    + have h1 : connect R (kord VC) (kord VA).
+        apply: connect1.
+        by rewrite /R /runion /= /rpair /= !eqxx ?orbT ?orTb.
+      have h2 : connect R (kord VA) (kord VB).
+        apply: connect1.
+        by rewrite /R /runion /= /rpair /= !eqxx ?orbT ?orTb.
+      exact: (connect_trans (y:=kord VA) h1 h2).
+    + exact: connect0.
+  exact: (connect_subT _ _ sub i j h).
+Qed.
+
+Lemma ktE1 (jf : 'I_6) :
+  keyTcliq jf 1 (kord (GadgetS.fb jf)) (kord (GadgetS.fc jf)).
+Proof.
+apply/existsP. exists GadgetS.o31. apply/existsP. exists GadgetS.o32.
+by rewrite !eqxx.
+Qed.
+
+Lemma ktE1s (jf : 'I_6) :
+  keyTcliq jf 1 (kord (GadgetS.fc jf)) (kord (GadgetS.fb jf)).
+Proof.
+apply/existsP. exists GadgetS.o32. apply/existsP. exists GadgetS.o31.
+by rewrite !eqxx.
+Qed.
+
+Lemma ktE2 (jf : 'I_6) :
+  keyTcliq jf 2 (kord (GadgetS.fa jf)) (kord (GadgetS.fb jf)).
+Proof.
+apply/existsP. exists GadgetS.o30. apply/existsP. exists GadgetS.o31.
+by rewrite !eqxx.
+Qed.
+
+Lemma ktE2s (jf : 'I_6) :
+  keyTcliq jf 2 (kord (GadgetS.fb jf)) (kord (GadgetS.fa jf)).
+Proof.
+apply/existsP. exists GadgetS.o31. apply/existsP. exists GadgetS.o30.
+by rewrite !eqxx.
+Qed.
+
+Lemma ktE3 (jf : 'I_6) :
+  keyTcliq jf 3 (kord (GadgetS.fa jf)) (kord (GadgetS.fc jf)).
+Proof.
+apply/existsP. exists GadgetS.o30. apply/existsP. exists GadgetS.o32.
+by rewrite !eqxx.
+Qed.
+
+Lemma ktE3s (jf : 'I_6) :
+  keyTcliq jf 3 (kord (GadgetS.fc jf)) (kord (GadgetS.fa jf)).
+Proof.
+apply/existsP. exists GadgetS.o32. apply/existsP. exists GadgetS.o30.
+by rewrite !eqxx.
+Qed.
+
+Lemma iclq_tcliq_conn1 (jf : 'I_6) (i j : 'I_10) :
+  connect (iclq (GadgetS.fa jf) (GadgetS.fb jf) (GadgetS.fc jf) 1) i j =
+  connect (keyTcliq jf 1) i j.
+Proof.
+set VA := GadgetS.fa jf. set VB := GadgetS.fb jf. set VC := GadgetS.fc jf.
+set R := rpair (kord VB) (kord VC).
+have eR : iclq VA VB VC 1 = R by [].
+rewrite eR.
+apply/idP/idP.
+- move=> h.
+  have sub : forall x y : 'I_10, R x y -> connect (keyTcliq jf 1) x y.
+    move=> x y. rewrite /R /rpair /= => /orP [/andP [hx hy]|/andP [hx hy]].
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE1 jf).
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE1s jf).
+  exact: (connect_subT _ _ sub i j h).
+- move=> h.
+  have sub : forall x y : 'I_10, keyTcliq jf 1 x y -> connect R x y.
+    move=> x y. rewrite /keyTcliq /= => /existsP [ix /existsP [kx hxk]].
+    move: hxk => /andP [/andP [hx hy] ht].
+    rewrite -(eqP hx) -(eqP hy).
+    move: ht; move: (ord3E ix) (ord3E kx) => [->|[->|->]] [->|[->|->]] => ht.
+    + rewrite /avtx /=. exact: connect0.
+    + discriminate ht.
+    + discriminate ht.
+    + discriminate ht.
+    + rewrite /avtx /=. exact: connect0.
+    + rewrite /avtx /=.
+      apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
+    + discriminate ht.
+    + rewrite /avtx /=.
+      apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
+    + rewrite /avtx /=. exact: connect0.
+  exact: (connect_subT _ _ sub i j h).
+Qed.
+
+Lemma iclq_tcliq_conn2 (jf : 'I_6) (i j : 'I_10) :
+  connect (iclq (GadgetS.fa jf) (GadgetS.fb jf) (GadgetS.fc jf) 2) i j =
+  connect (keyTcliq jf 2) i j.
+Proof.
+set VA := GadgetS.fa jf. set VB := GadgetS.fb jf. set VC := GadgetS.fc jf.
+set R := rpair (kord VA) (kord VB).
+have eR : iclq VA VB VC 2 = R by [].
+rewrite eR.
+apply/idP/idP.
+- move=> h.
+  have sub : forall x y : 'I_10, R x y -> connect (keyTcliq jf 2) x y.
+    move=> x y. rewrite /R /rpair /= => /orP [/andP [hx hy]|/andP [hx hy]].
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE2 jf).
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE2s jf).
+  exact: (connect_subT _ _ sub i j h).
+- move=> h.
+  have sub : forall x y : 'I_10, keyTcliq jf 2 x y -> connect R x y.
+    move=> x y. rewrite /keyTcliq /= => /existsP [ix /existsP [kx hxk]].
+    move: hxk => /andP [/andP [hx hy] ht].
+    rewrite -(eqP hx) -(eqP hy).
+    move: ht; move: (ord3E ix) (ord3E kx) => [->|[->|->]] [->|[->|->]] => ht.
+    + rewrite /avtx /=. exact: connect0.
+    + rewrite /avtx /=.
+      apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
+    + discriminate ht.
+    + rewrite /avtx /=.
+      apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
+    + rewrite /avtx /=. exact: connect0.
+    + discriminate ht.
+    + discriminate ht.
+    + discriminate ht.
+    + rewrite /avtx /=. exact: connect0.
+  exact: (connect_subT _ _ sub i j h).
+Qed.
+
+Lemma iclq_tcliq_conn3 (jf : 'I_6) (i j : 'I_10) :
+  connect (iclq (GadgetS.fa jf) (GadgetS.fb jf) (GadgetS.fc jf) 3) i j =
+  connect (keyTcliq jf 3) i j.
+Proof.
+set VA := GadgetS.fa jf. set VB := GadgetS.fb jf. set VC := GadgetS.fc jf.
+set R := rpair (kord VA) (kord VC).
+have eR : iclq VA VB VC 3 = R by [].
+rewrite eR.
+apply/idP/idP.
+- move=> h.
+  have sub : forall x y : 'I_10, R x y -> connect (keyTcliq jf 3) x y.
+    move=> x y. rewrite /R /rpair /= => /orP [/andP [hx hy]|/andP [hx hy]].
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE3 jf).
+    + rewrite (eqP hx) (eqP hy). exact: connect1 (ktE3s jf).
+  exact: (connect_subT _ _ sub i j h).
+- move=> h.
+  have sub : forall x y : 'I_10, keyTcliq jf 3 x y -> connect R x y.
+    move=> x y. rewrite /keyTcliq /= => /existsP [ix /existsP [kx hxk]].
+    move: hxk => /andP [/andP [hx hy] ht].
+    rewrite -(eqP hx) -(eqP hy).
+    move: ht; move: (ord3E ix) (ord3E kx) => [->|[->|->]] [->|[->|->]] => ht.
+    + rewrite /avtx /=. exact: connect0.
+    + discriminate ht.
+    + rewrite /avtx /=.
+      apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
+    + discriminate ht.
+    + rewrite /avtx /=. exact: connect0.
+    + discriminate ht.
+    + rewrite /avtx /=.
+      apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
+    + discriminate ht.
+    + rewrite /avtx /=. exact: connect0.
+  exact: (connect_subT _ _ sub i j h).
+Qed.
+
+Lemma iclq_tcliq_conn4 (jf : 'I_6) (σ : nat) (i j : 'I_10) :
+  connect (iclq (GadgetS.fa jf) (GadgetS.fb jf) (GadgetS.fc jf) (σ.+4)) i j =
+  connect (keyTcliq jf (σ.+4)) i j.
+Proof.
+have eR : iclq (GadgetS.fa jf) (GadgetS.fb jf) (GadgetS.fc jf) (σ.+4)
+        = [rel _ _ | false] by [].
+rewrite eR.
+apply/idP/idP.
+- move=> h.
+  have sub : forall x y : 'I_10, [rel _ _ | false] x y ->
+      connect (keyTcliq jf σ.+4) x y.
+    by [].
+  exact: (connect_subT _ _ sub i j h).
+- move=> h.
+  have sub : forall x y : 'I_10, keyTcliq jf σ.+4 x y ->
+      connect [rel _ _ : 'I_10 | false] x y.
+    move=> x y. rewrite /keyTcliq /= => /existsP [ix /existsP [kx hxk]].
+    move: hxk => /andP [/andP [hx hy] ht].
+    move: ht; rewrite /tcliq /= => /orP [/eqP hik | htf]; last by [].
+    move: hy; rewrite -{1}hik => hy.
+    rewrite -(eqP hx) -(eqP hy). exact: connect0.
+  exact: (connect_subT _ _ sub i j h).
+Qed.
+
+(** every σ: the leaf pair-relation and the transported tcliq have the
+    same connectivity *)
+Lemma iclq_tcliq_conn (jf : 'I_6) (σ : nat) (i j : 'I_10) :
+  connect (iclq (GadgetS.fa jf) (GadgetS.fb jf) (GadgetS.fc jf) σ) i j =
+  connect (keyTcliq jf σ) i j.
+Proof.
+case: σ => [|[|[|[|σ']]]].
+- exact: iclq_tcliq_conn0.
+- exact: iclq_tcliq_conn1.
+- exact: iclq_tcliq_conn2.
+- exact: iclq_tcliq_conn3.
+- exact: iclq_tcliq_conn4.
+Qed.
