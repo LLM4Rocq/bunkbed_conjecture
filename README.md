@@ -70,8 +70,11 @@ for f in Statement Part Perc Sanity Count Bunkbed AdjG82 \
 done
 ```
 
-or use the harness: `make -f Makefile.bunkbed all audit` (regenerates a
-`rocq makefile` build and runs the assumption audit).
+or use the harness: `make -f Makefile.bunkbed all audit` (generates a
+`rocq makefile` build — ~76 s parallel with `-j8` — and runs the
+assumption audit on `Main` and `Solution`).  `make -f Makefile.bunkbed
+clean` removes every build artifact: `theories/*.{vo,vok,vos,glob,aux}`,
+the generated `Makefile.rocq*`, and audit scratch files.
 
 ## Certificate-free: all computation in the kernel
 
