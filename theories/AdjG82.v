@@ -8,7 +8,7 @@
     vertices [W82] (halves < 10) or inside its own interior block
     [I82 j b] (halves in [10+12j, 22+12j) of copy b). *)
 
-From mathcomp Require Import boot finset fintype path.
+From mathcomp Require Import boot finset fintype.
 From Bunkbed Require Import Statement.
 From Bunkbed Require Import Perc.
 From Bunkbed Require Import Bunkbed.
@@ -265,9 +265,6 @@ Proof. by []. Qed.
 
 Lemma h22k (k : nat) : 22 + 12 * k = 10 + 12 * k.+1.
 Proof. by rewrite mulnS addnA addnAC. Qed.
-
-Lemma W82_num (x : 'I_164) : W82 x = ((x:nat) < 20).
-Proof. by rewrite /W82 inE -divn2 ltn_divLR //. Qed.
 
 Lemma W82_I82 (j : 'I_6) (b : bool) (x : 'I_164) :
   W82 x -> I82 j b x = false.

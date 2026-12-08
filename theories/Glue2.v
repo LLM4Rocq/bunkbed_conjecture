@@ -52,10 +52,6 @@ have egb : kord gb = Ordinal hb.
 rewrite ega egb. exact: (Score.scls_pmerge_conn p ga gb ha hb i j).
 Qed.
 
-(** sunion/runion are the same operator *)
-Lemma sunionE (T : finType) (r s : rel T) : sunion r s = runion r s.
-Proof. by []. Qed.
-
 (** idempotence of the left connect under a union *)
 Lemma connect_runion_idemL (k : nat) (r s : rel 'I_k) :
   connect (runion (connect r) s) =2 connect (runion r s).

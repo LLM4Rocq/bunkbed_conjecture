@@ -38,7 +38,7 @@ From mathcomp Require Import boot fintype.
 Require Import BinNums NArith PArith.
 From Bunkbed Require Import Part Gdata.
 
-Open Scope N_scope.
+Local Open Scope N_scope.
 
 (** ** Patricia trees with positive keys (fold over values,
        minimal subset used by the DP; codes are stored in the values) *)
@@ -92,14 +92,6 @@ Definition key_of (c : seq nat) : N :=
 
 Definition table : Type := PTree.tree (seq nat * N)%type.
 
-(** low-level add-by-positive-key (as in the prototype) *)
-Definition key_add (t : PTree.tree N) (k : positive) (w : N) : PTree.tree N :=
-  match PTree.get t k with
-  | Some w' => PTree.set t k (w' + w)
-  | None => PTree.set t k w
-  end.
-
-(** every key we store is >= 1 (leading digit >= 1), so this is faithful *)
 Definition pos_of_N (n : N) : positive :=
   match n with N0 => xH | N.pos p => p end.
 

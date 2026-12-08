@@ -93,15 +93,6 @@ rewrite (nth_ord_enum x (Ordinal (hlt y))) (nth_ord_enum y (Ordinal (hlt y))).
 by [].
 Qed.
 
-(** extensionality: the code only depends on the connect relation *)
-Lemma c_of_rel_ext (k : nat) (r1 r2 : rel 'I_k) :
-  connect r1 =2 connect r2 -> c_of_rel k r1 = c_of_rel k r2.
-Proof.
-move=> h.
-apply: eq_map => z.
-apply: find_ext => w; exact: h.
-Qed.
-
 (** connect over the class relation of a labeling is the labeling itself *)
 Lemma connect_rcls (k : nat) (c : seq nat) :
   forall x y : 'I_k, connect (rcls k c) x y = scls c x y.
@@ -155,7 +146,6 @@ apply: find_ext => j; exact: (h (Ordinal hik) j).
 Qed.
 
 End BaseLemmas.
-
 
 (** ** Single-edge merge *)
 
@@ -546,26 +536,6 @@ case hliM : (li == maxn lx ly) => /=.
     by rewrite hf1 hf2 hf3.
 Qed.
 
-(** merge is the canonical code of the one-pair closure *)
-Lemma pmerge_c_of_rel (k : nat) (r : rel 'I_k) (X Y : 'I_k) :
-  symmetric r ->
-  c_of_rel k (runion r (rpair X Y)) = pmerge (c_of_rel k r) X Y.
-Proof.
-move=> sym.
-have sym2 : symmetric (runion r (rpair X Y)).
-  exact: (@runion_sym _ _ _ sym (@rpair_sym _ X Y)).
-apply: canon_eq.
-- exact: (canon_c_of_rel _ _ sym2).
-- apply: canon_pmerge.
-  exact: (canon_c_of_rel _ _ sym).
-- move=> i j.
-  rewrite (scls_c_of_rel _ _ sym2 i j).
-  rewrite scls_pmerge !(scls_c_of_rel _ _ sym).
-  rewrite (connect_add_pair _ _ X Y i j sym).
-  by rewrite (@connect_symmetric _ _ sym Y j)
-             (@connect_symmetric _ _ sym X j).
-Qed.
-
 (** ** Restriction of a partition code to a subset of keys *)
 
 Section Restriction.
@@ -668,25 +638,6 @@ rewrite /prest
   (scls_c_of_rel _ _ (rel_rest_sym _ _ _ _ hk' (rcls_sym _ _)) i j)
   (connect_rel_rest _ _ _ _ hk' i j).
 exact: (connect_rcls _ _ _ _).
-Qed.
-
-(** restriction commutes with c_of_rel *)
-Lemma prest_c_of_rel (k k' : nat) (keys : seq 'I_k) (r : rel 'I_k) :
-  symmetric r -> k' = size keys ->
-  prest k k' keys (c_of_rel k r) = c_of_rel k' (rel_rest k k' keys r).
-Proof.
-move=> sym hk'.
-have sym2 : symmetric (rel_rest k k' keys r).
-  exact: (rel_rest_sym _ _ _ _ hk' sym).
-apply: canon_eq.
-- exact: (canon_prest _ _ _ _ (canon_c_of_rel _ _ sym) hk').
-- exact: (canon_c_of_rel _ _ sym2).
-- move=> i j.
-  rewrite (scls_prest _ _ _ _ (canon_c_of_rel _ _ sym) hk' i j).
-  rewrite (scls_c_of_rel _ _ sym).
-  rewrite (scls_c_of_rel _ _ sym2 i j).
-  rewrite (connect_rel_rest _ _ _ _ hk' i j).
-  by [].
 Qed.
 
 End Restriction.

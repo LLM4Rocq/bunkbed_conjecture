@@ -19,21 +19,23 @@
     edge (v_k, v_{k+1}) paired with the next spoke (a, v_{k+1})).
     The Markov state is the partition of {a, b, current path vertex};
     the transitions are justified by [connect_add_pair] (Part.v) and
-    the counts by [gcard_split] (binary split of edge index sets,
-    inlined here from Count.v's stable interface). *)
+    the counts by the binary split/cast of edge index sets (Count.v,
+    mirrored here under local names [gsetU]/[gcast_ord_set]). *)
 
 From mathcomp Require Import boot fintype finset path.
-From Bunkbed Require Import Statement Part Perc.
+From Bunkbed Require Import Statement Part.
 
 (* [path] shadows [fintype.split]: re-import so the ordinal split wins. *)
 Import fintype.
 
 Local Open Scope nat_scope.
 
-(** ** Inlined Count.v stable interface (binary splits and casts)
+(** ** Binary splits and casts (local mirrors of Count.v's)
 
-    Kept under the local names [gsetL]/[gsetR]/[gsetU] so this file
-    is independent of Count.v while that file is being finalized. *)
+    Kept under the local names [gsetL]/[gsetR]/[gsetU] so the chain DP
+    below needs no cast conversion (identical statements to Count.v's,
+    but with the shapes displayed here; tide over refactor: replace by
+    the Count.v originals). *)
 
 Definition gsetL (m1 m2 : nat) (S : {set 'I_(m1 + m2)}) : {set 'I_m1} :=
   [set i | lshift m2 i \in S].
@@ -68,30 +70,6 @@ Lemma gsetLRK (m1 m2 : nat) (S : {set 'I_(m1 + m2)}) :
 Proof.
 apply/setP => x; rewrite inE.
 case: (split_ordP x) => [j -> | k ->]; by rewrite !inE ?gsplit_lshift ?gsplit_rshift.
-Qed.
-
-Lemma gcard_split (m1 m2 : nat)
-      (P : {set 'I_m1} -> {set 'I_m2} -> bool) :
-  #| [set S : {set 'I_(m1 + m2)} | P (gsetL S) (gsetR S)] | =
-  #| [set p : {set 'I_m1} * {set 'I_m2} | P p.1 p.2] |.
-Proof.
-have injf : injective (fun p : {set 'I_m1} * {set 'I_m2} => gsetU p.1 p.2).
-  move=> [A1 B1] [A2 B2] eqAB.
-  have eL : A1 = A2.
-    by rewrite -[A1](gsetUL _ _ A1 B1) -[A2](gsetUL _ _ A2 B2) eqAB.
-  have eR : B1 = B2.
-    by rewrite -[B1](gsetUR _ _ A1 B1) -[B2](gsetUR _ _ A2 B2) eqAB.
-  by rewrite eL eR.
-have -> : [set S | P (gsetL S) (gsetR S)] =
-  (fun p : {set 'I_m1} * {set 'I_m2} => gsetU p.1 p.2) @:
-    [set p | P p.1 p.2].
-  apply/setP => S.
-  apply/idP/idP => [PS | /imsetP [[A B] HAB ->]]; last first.
-    by rewrite inE /= !gsetUL !gsetUR; rewrite inE in HAB.
-  apply/imsetP. rewrite inE in PS.
-  exists (gsetL S, gsetR S); first by rewrite inE /=.
-  by rewrite /= gsetLRK.
-by rewrite (card_imset _ injf).
 Qed.
 
 (** Transport of edge sets along an equality of the size bound *)
@@ -134,22 +112,6 @@ Proof.
 have cKV : (@cast_ord _ _ e) \o (@cast_ord _ _ (esym e)) =1 fun i => i
   by move=> i; apply: (@cast_ordKV _ _ e).
 by move=> S; rewrite /gcast_ord_set gimset_comp (eq_imset _ cKV) imset_id.
-Qed.
-
-Lemma gcard_cast (n n' : nat) (e : n = n') (P : {set 'I_n'} -> bool) :
-  #| [set S : {set 'I_n} | P (gcast_ord_set e S)] | =
-  #| [set S' : {set 'I_n'} | P S'] |.
-Proof.
-have inj : injective (gcast_ord_set e) := can_inj (@gcast_ord_setK _ _ e).
-have hset : [set S' : {set 'I_n'} | P S'] =
-            gcast_ord_set e @: [set S | P (gcast_ord_set e S)].
-  apply/setP => S'; apply/idP/idP => [PS' | /imsetP [S HS ->]]; last first.
-    by rewrite inE; rewrite inE in HS.
-  rewrite inE in PS'.
-  apply/imsetP; exists (gcast_ord_set (esym e) S'); last first.
-    by rewrite gcast_ord_setKV.
-  by rewrite inE gcast_ord_setKV.
-by rewrite hset (card_imset _ inj).
 Qed.
 
 (** ** Small boolean/index utilities *)
@@ -288,9 +250,6 @@ Definition rpempty (n : nat) : rel 'I_n := [rel _ _ | false].
 
 Definition rpif (n : nat) (X Y : 'I_n) (b : bool) : rel 'I_n :=
   if b then rpair X Y else rpempty n.
-
-Lemma rpempty_sym (n : nat) : symmetric (@rpempty n).
-Proof. by move=> x y. Qed.
 
 Lemma rpif_sym (n : nat) (X Y : 'I_n) (b : bool) :
   symmetric (@rpif n X Y b).
@@ -645,28 +604,6 @@ rewrite /=.
 exact: IH.
 Qed.
 
-Lemma nth_flatten_pair0 (T : Type) (x0 : T) (f g : nat -> T) (s : seq nat)
-      (p : nat) (hp : p < size s) :
-  nth x0 (flatten [seq [:: f i; g i] | i <- s]) (2 * p) = f (nth 0 s p).
-Proof.
-rewrite -(addn0 (2 * p)) -nth_drop drop_flatten_pairs.
-case hds : (drop p s) => [|b bs] /=.
-- have hp' : 0 < size s - p by rewrite subn_gt0.
-  by rewrite -size_drop hds in hp'.
-by rewrite -(addn0 p) -nth_drop hds.
-Qed.
-
-Lemma nth_flatten_pair1 (T : Type) (x0 : T) (f g : nat -> T) (s : seq nat)
-      (p : nat) (hp : p < size s) :
-  nth x0 (flatten [seq [:: f i; g i] | i <- s]) (2 * p).+1 = g (nth 0 s p).
-Proof.
-rewrite -(addn1 (2 * p)) -nth_drop drop_flatten_pairs.
-case hds : (drop p s) => [|b bs] /=.
-- have hp' : 0 < size s - p by rewrite subn_gt0.
-  by rewrite -size_drop hds in hp'.
-by rewrite -(addn0 p) -nth_drop hds.
-Qed.
-
 (** ** Dropping into the chain edge list *)
 
 Lemma size_midE : size midE = 22.
@@ -754,10 +691,6 @@ Proof. by case: k => [|[|k0]]. Qed.
 (** comparing against the bare offset *)
 Lemma off_eq0 (x : nat) : (goff + x == goff) = (x == 0).
 Proof. by rewrite -{2}(addn0 goff) off_eq. Qed.
-
-(** v_2 is the zeroth interior vertex *)
-Lemma vnat2 : vnat 2 = goff + 0.
-Proof. by []. Qed.
 
 (** (k.*2).-1 >= 3 when k >= 2 *)
 Lemma esz3 (k : nat) (hk : 2 <= k) : 3 <= (k.*2).-1.
@@ -935,10 +868,6 @@ Definition ptype (k : nat) (hk : (1 <= k <= 14)) (S : {set 'I_((k.*2).-1)})
 Lemma pcode5 (b1 b2 b3 : bool) : pcode b1 b2 b3 < 5.
 Proof. by case: b1; case: b2; case: b3. Qed.
 
-Lemma runionA (r1 r2 r3 : rel 'I_n) :
-  runion r1 (runion r2 r3) =2 runion (runion r1 r2) r3.
-Proof. by move=> x y; rewrite /runion /= orbA. Qed.
-
 (** a masked pair edge is an rpif *)
 Lemma rpif_and (X Y x y : 'I_n) (b : bool) :
   (b && rpair X Y x y) = rpif n X Y b x y.
@@ -1024,28 +953,6 @@ have -> : \sum_(i : T | P i) c = \sum_(i : T | P i) (1 * c).
 by rewrite -big_distrl sum1dep_card mulnC card_pred_set.
 Qed.
 
-(** big over a two-element set *)
-Lemma big_pair (T : finType) (a b : T) (hb : a != b) (F : T -> nat) :
-  \sum_(i in [set a; b]) F i = F a + F b.
-Proof.
-have ha : a \in [set a; b] by rewrite in_set2 eqxx.
-rewrite (big_setD1 a ha).
-have -> : [set a; b] :\ a = [set b].
-  apply/setP => x. rewrite !inE.
-  case hxa : (x == a); last by [].
-  move/eqP: hxa => xa. case hbx : (x == b); last by [].
-  move/eqP: hbx => xb. by rewrite -xa -xb eqxx in hb.
-by rewrite big_set1.
-Qed.
-
-(** the two singleton subsets of ['I_1] are distinct *)
-Lemma set01_ne : (set0 : {set 'I_1}) != ([set ord0] : {set 'I_1}).
-Proof.
-apply/negP => /eqP hh.
-have h := congr1 (fun S : {set 'I_1} => (ord0 : 'I_1) \in S) hh.
-by rewrite !inE eqxx /= in h.
-Qed.
-
 (** indicator as a natural number *)
 Definition inat (b : bool) : nat := if b then 1 else 0.
 
@@ -1106,13 +1013,6 @@ have hl : (fun p : {set 'I_m1} * {set 'I_m2} =>
            predT (h p) && (h' (h p) == p)) =1 predT.
   by move=> [A q]; rewrite /h /h' /= gsetUL gsetUR ?eqxx.
 by rewrite (eq_bigl _ _ hl) pair_big.
-Qed.
-
-(** sum of an equality indicator is the cardinal of the fiber *)
-Lemma sum_percentE (m : nat) (P : {set 'I_m} -> bool) :
-  \sum_(S : {set 'I_m}) inat (P S) = #|[pred S | P S]|.
-Proof.
-by apply: sum_inat_card.
 Qed.
 
 (** the two ordinals of ['I_2] *)

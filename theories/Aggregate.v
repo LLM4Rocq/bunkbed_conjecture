@@ -139,21 +139,6 @@ apply/(iffP andP) => h; case: h.
   apply/forallP => i. exact/eqP/(hf i).
 Qed.
 
-Lemma canon_nth_le (k : nat) (c : seq nat) :
-  canon k c -> forall i : 'I_k, nth 0 c i <= i.
-Proof.
-move=> [_ hf] i. rewrite (hf i).
-apply: (@Part.find_le_nth _ i (fun j : 'I_k => scls c i j) (enum 'I_k) i).
-- by rewrite (nth_ord_enum i i) /scls eqxx.
-- by rewrite size_enum_ord; exact: ltn_ord.
-Qed.
-
-Lemma canon_nth_lt (k : nat) (c : seq nat) :
-  canon k c -> forall i : 'I_k, nth 0 c i < k.
-Proof.
-move=> hc i. exact: (leq_ltn_trans (canon_nth_le _ _ hc i) (ltn_ord i)).
-Qed.
-
 Lemma seq_nth_enum (k : nat) (c : seq nat) :
   size c = k -> [seq nth 0 c i | i : 'I_k] = c.
 Proof.
@@ -224,7 +209,7 @@ have hi2 : j < size (iota 0 k'.+1) by rewrite size_iota.
 rewrite (nth_map 0 (inord 0) (fun i => inord (nth 0 c i)) hi2).
 rewrite (nth_iota 0 0 hj) add0n.
 have hlt : nth 0 c j < k'.+1
-  by exact: (leq_ltn_trans (canon_nth_le _ _ hc (Ordinal hj)) hj).
+  by exact: (leq_ltn_trans (canon_nth_le _ _ (Ordinal hj) hc) hj).
 rewrite (val_inord_lt _ _ hlt).
 rewrite (nth_map 0 0 (fun i => nth 0 c i) hi2) (nth_iota 0 0 hj) add0n.
 by [].
@@ -291,7 +276,7 @@ Lemma key_rcons (c : seq nat) (d : nat) :
 Proof. by rewrite /key_of foldl_rcons. Qed.
 
 Lemma key_mod16 (c : seq nat) (d : nat) :
-  d < 15 -> key_of (rcons c d) mod 16 = N.of_nat d.+1.
+  d < 15 -> (key_of (rcons c d) mod 16)%N = N.of_nat d.+1.
 Proof.
 move=> hd. rewrite key_rcons.
 have e : (16 * key_of c + N.of_nat d.+1 = N.of_nat d.+1 + key_of c * 16)%N
@@ -309,7 +294,7 @@ have hs : size c = k by case: hc.
 have hd' : nth 0 c (index d c) = d by exact: nth_index.
 have hidx : index d c < k by rewrite -hs index_mem; exact: hd.
 have hnl : nth 0 c (index d c) <= index d c.
-  exact: (canon_nth_le _ _ hc (Ordinal hidx)).
+  exact: (canon_nth_le _ _ (Ordinal hidx) hc).
 rewrite -hd'.
 exact: (ltn_leq_trans (leq_ltn_trans hnl hidx) hk).
 Qed.
@@ -803,9 +788,6 @@ rewrite (IH (fun x => (g x != C0) && Q x) hu).
     rewrite eqC in hrC. move: hC0 => /negbTE hF. by rewrite hrC in hF.
   by rewrite hne.
 Qed.
-
-(** code into the five gadget states *)
-Definition gok (ga gb gc goff : nat) : Prop := True.
 
 Lemma states5_lt5 (δ : nat) : δ \in states5 -> δ < 5.
 Proof. by case: δ => [|[|[|[|[|δ']]]]] //=. Qed.

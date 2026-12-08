@@ -1,6 +1,6 @@
 (** * Perc.v — boolean gluing / clique-replacement core
 
-    This file is self-contained (stdlib only) and proves the boolean
+    This file is self-contained (mathcomp only) and proves the boolean
     content of [GPZ24]'s Lemma C' (hyperedge → clique replacement,
     informally §2/§3 of the paper): connectivity between attachment
     ("outer") vertices of a graph made of edge-disjoint pieces that
@@ -21,10 +21,6 @@ Definition sunion (r1 r2 : rel T) : rel T := [rel a b | r1 a b || r2 a b].
 Lemma sunionC (r1 r2 : rel T) : sunion r1 r2 =2 sunion r2 r1.
 Proof. by move=> a b; rewrite /sunion /= orbC. Qed.
 
-Lemma sunionA (r1 r2 r3 : rel T) :
-  sunion r1 (sunion r2 r3) =2 sunion (sunion r1 r2) r3.
-Proof. by move=> a b; rewrite /sunion /= orbA. Qed.
-
 Lemma sub_sunion_l (r1 r2 : rel T) : subrel r1 (sunion r1 r2).
 Proof. by move=> a b h; rewrite /sunion /= h. Qed.
 
@@ -34,7 +30,7 @@ Proof. by move=> a b h; rewrite /sunion /= h orbT. Qed.
 Lemma sunion_sub (r1 r2 r : rel T) :
   subrel r1 r -> subrel r2 r -> subrel (sunion r1 r2) r.
 Proof.
-by move=> s1 s2 a b; rewrite /sunion /= => /orP [] h; auto.
+by move=> s1 s2 a b /orP [/s1|/s2].
 Qed.
 
 Lemma connect_sunion_sub (r1 r2 r : rel T) :
@@ -43,13 +39,6 @@ Lemma connect_sunion_sub (r1 r2 r : rel T) :
 Proof.
 move=> s1 s2. apply: connect_sub.
 exact: sunion_sub s1 s2.
-Qed.
-
-(** connect is idempotent (closure of a closure) *)
-Lemma connect_idemp_sub (r : rel T) :
-  subrel (connect (connect r)) (connect r).
-Proof.
-apply: connect_sub. by move=> a b h.
 Qed.
 
 (** monotone transport along paths *)
@@ -91,7 +80,7 @@ Lemma connect_sunion_subT (r1 r2 r : rel T) :
   forall x y, connect (sunion r1 r2) x y -> connect r x y.
 Proof.
 move=> s1 s2. apply: connect_subT.
-by move=> a b; rewrite /sunion /= => /orP [] h; auto.
+by move=> a b /orP [/s1|/s2].
 Qed.
 
 (** connect is idempotent *)
@@ -297,85 +286,6 @@ Qed.
 
 End SummCompress.
 
-(** ** Twin compression: replace BOTH pieces by summaries *)
-
-Section SummCompress2.
-
-Variable n : nat.
-Variable W : pred 'I_n.
-Variable R0 R1 : rel 'I_n.
-Variable I0 I1 : pred 'I_n.
-
-Hypothesis R0V : forall u v, R0 u v -> (W u || I0 u) && (W v || I0 v).
-Hypothesis R1V : forall u v, R1 u v -> (W u || I1 u) && (W v || I1 v).
-Hypothesis dWI0 : forall u, W u -> I0 u = false.
-Hypothesis dWI1 : forall u, W u -> I1 u = false.
-Hypothesis dI01 : forall u, I0 u -> I1 u = false.
-
-(** a summary only involves outer vertices *)
-Lemma SummW (a b : 'I_n) :
-  Summ n W R0 a b -> W a && W b.
-Proof.
-move=> h. move/andP: h => [/andP [hwa hwb] _].
-by rewrite hwa hwb.
-Qed.
-
-(** connect through the union with the empty relation *)
-Lemma connect_sunion_empty (r : rel 'I_n) (u v : 'I_n) :
-  connect (sunion r [rel _ _ | false]) u v = connect r u v.
-Proof.
-apply: eq_connect => a b. by rewrite /sunion /= orbF.
-Qed.
-
-(** connect between outer vertices through a summary equals connect
-    through the original relation *)
-Lemma connect_SummW (u v : 'I_n) :
-  W u -> W v ->
-  connect (Summ n W R0) u v = connect R0 u v.
-Proof.
-move=> hu hv.
-have R1Ve : forall x y : 'I_n, [rel _ _ | false] x y ->
-  (W x || xpred0 x) && (W y || xpred0 y) by [].
-have dWI1e : forall x, W x -> xpred0 x = false by [].
-have dI01e : forall x, I0 x -> xpred0 x = false by [].
-have h2 := @summ_compress n W R0 [rel _ _ | false] I0 xpred0
-             R0V R1Ve dWI1e dI01e u v hu hv.
-rewrite -(connect_sunion_empty (Summ n W R0) u v) -h2.
-exact: connect_sunion_empty.
-Qed.
-
-(** summarize BOTH sides: connectivity between outer vertices of the
-    union equals connectivity of the summaries *)
-Lemma summ_compress2 (u v : 'I_n) :
-  W u -> W v ->
-  connect (sunion R0 R1) u v =
-  connect (sunion (Summ n W R0) (Summ n W R1)) u v.
-Proof.
-move=> hu hv.
-have hA : connect (sunion R0 R1) u v =
-          connect (sunion (Summ n W R0) R1) u v.
-  exact: (@summ_compress n W R0 R1 I0 I1 R0V R1V dWI1 dI01 u v hu hv).
-have hB : connect (sunion (Summ n W R0) R1) u v =
-          connect (sunion R1 (Summ n W R0)) u v.
-  apply: eq_connect => a b. exact: sunionC.
-have R1Ve : forall x y : 'I_n, Summ n W R0 x y ->
-  (W x || xpred0 x) && (W y || xpred0 y).
-  move=> x y hs. move/andP: (SummW _ _ hs) => [-> ->].
-  by rewrite !orTb.
-have dWI1e : forall x, W x -> xpred0 x = false by [].
-have dI01e : forall x, I1 x -> xpred0 x = false by [].
-have hC : connect (sunion R1 (Summ n W R0)) u v =
-          connect (sunion (Summ n W R1) (Summ n W R0)) u v.
-  exact: (@summ_compress n W R1 (Summ n W R0) I1 xpred0
-           R1V R1Ve dWI1e dI01e u v hu hv).
-have hD : connect (sunion (Summ n W R1) (Summ n W R0)) u v =
-          connect (sunion (Summ n W R0) (Summ n W R1)) u v.
-  apply: eq_connect => a b. exact: sunionC.
-by rewrite hA hB hC hD.
-Qed.
-
-End SummCompress2.
-
 (** ** Reindexing onto the outer vertex type *)
 
 Section Reindex.
@@ -398,39 +308,6 @@ move=> /andP [h1 h2]. apply/andP. split => //.
   apply/existsP. exists i. apply/existsP. exists c.
   by rewrite !eqxx h1.
 exact: IHp _ h2.
-Qed.
-
-Lemma connect_Olift_sub (RO : rel 'I_k) :
-  subrel (connect RO)
-         (fun i j => connect (Olift RO) (g i) (g j)).
-Proof.
-move=> i j /connectP [p hp] hl.
-apply/connectP. exists (map g p); last by rewrite hl last_map.
-exact: Olift_pathRel _ _ _ hp.
-Qed.
-
-Lemma connect_Olift (RO : rel 'I_k) (i j : 'I_k) :
-  connect (Olift RO) (g i) (g j) = connect RO i j.
-Proof.
-apply/idP/idP.
-  move/connectP => [p hp hl].
-  move: i hp hl.
-  elim: p => [|c q IHp] i //=.
-    move=> _ hji.
-    have -> : j = i by exact: g_inj hji.
-    exact: connect0.
-  move=> /andP [h1 h2] hl.
-  move: h1; rewrite /Olift /= => /existsP [a /existsP [b2 hab]].
-  move: hab => /andP [/andP [hga hgc] hRO].
-  move/eqP: hga => hga; move/eqP: hgc => hgc.
-  have ai : a = i by exact: g_inj hga.
-  rewrite -hgc in h2.
-  have ci : connect RO b2 j.
-    rewrite -hgc in hl.
-    exact: IHp _ h2 hl.
-  rewrite ai in hRO.
-  exact: connect_trans (connect1 hRO) ci.
-exact: connect_Olift_sub.
 Qed.
 
 End Reindex.

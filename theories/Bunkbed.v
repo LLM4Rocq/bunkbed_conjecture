@@ -7,7 +7,6 @@
 
 From mathcomp Require Import boot finset fintype path.
 From Bunkbed Require Import Statement.
-From Bunkbed Require Import Perc.
 
 (** ** Splitting booleans over 'I_(2*m) along (k, b) ↔ 2k+b *)
 
@@ -201,20 +200,6 @@ Variable E : ngraph.
 
 Definition joinset (A B : {set 'I_(size E)}) : {set 'I_(size (horiz_of E))} :=
   [set hord2 E k false | k in A] :|: [set hord2 E k true | k in B].
-
-Lemma hord2_inj (b : bool) : injective (fun k => hord2 E k b).
-Proof.
-move=> k1 k2 h.
-have ev : 2 * k1 + b = 2 * k2 + b.
-  by move/(congr1 val) : h => /=; rewrite ?val_hord2.
-have e3 : (k1 : nat) = (k2 : nat).
-  move/(congr1 (fun x => x - b)): ev.
-  rewrite !addnK => ev2.
-  have e5 : k1.*2 = k2.*2 by rewrite -!mul2n ev2.
-  move/eqP: e5. move/eqP => hd.
-  exact: double_inj hd.
-apply: val_inj. exact: e3.
-Qed.
 
 (** joint injectivity of the (k, b) encoding *)
 Lemma hord2_pair_inj (k1 k2 : 'I_(size E)) (b1 b2 : bool) :

@@ -111,11 +111,6 @@ by move=> x y; rewrite /fanR /=; apply: eq_has => i;
   rewrite /edge_has orbC.
 Qed.
 
-Lemma fan_conn_sym (S : {set 'I_(size fanE)}) : symmetric (fan_conn S).
-Proof.
-exact: (fun i j => @connect_symmetric _ _ (fanR_sym S) (vtx i) (vtx j)).
-Qed.
-
 Lemma tcliq_sym (σ : nat) : symmetric (tcliq σ).
 Proof.
 by move=> i j; rewrite /tcliq /= (eq_sym i j) (andbC (gp σ i) (gp σ j)).

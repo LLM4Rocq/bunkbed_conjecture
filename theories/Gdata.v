@@ -33,7 +33,7 @@
 From mathcomp Require Import boot.
 Require Import BinNums NArith.
 
-Open Scope N_scope.
+Local Open Scope N_scope.
 
 (** ** Key encoding (specification of the emitted numerals) *)
 
