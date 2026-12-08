@@ -8,7 +8,8 @@
 
     This file contains ONLY definitions and the statement of the main
     theorem (proof: see Main.v).  Each definition is annotated with the
-    place in the paper it formalizes. *)
+    place in the paper it formalizes.  Sanity checks that the kernel
+    can verify on its own appear as [Example]s proved by [by []]. *)
 
 From mathcomp Require Import boot ssralg ssrnum rat.
 
@@ -31,37 +32,6 @@ Variable m : nat.  (* number of vertices: the vertex type is 'I_m *)
 Definition edge_has (e : nedge) (x y : 'I_m) : bool :=
   ((e.1 == x :> nat) && (e.2 == y :> nat)) ||
   ((e.1 == y :> nat) && (e.2 == x :> nat)).
-
-(** Adjacency using every edge of E (§1: retained subgraph). *)
-Definition adj_all (E : ngraph) : rel 'I_m :=
-  [rel x y | has (fun e => edge_has e x y) E].
-
-(** Adjacency using only the edges selected by S : {set 'I_(size E)},
-    viewed as a subset of the edges of E (§1: "each edge is deleted
-    independently [...] and otherwise retained"). *)
-Definition adj_sel (E : ngraph) (S : {set 'I_(size E)}) : rel 'I_m :=
-  [rel x y | has (fun i : 'I_(size E) =>
-               (i \in S) && edge_has (nth (0,0) E i) x y) (enum 'I_(size E))].
-
-(** u ↔ v : connection in the subgraph (§1, §2); also §2 "We say that
-    two vertices [...] are connected if there is a path". *)
-Definition conn_sub (E : ngraph) (S : {set 'I_(size E)}) x y : bool :=
-  connect (adj_sel E S) x y.
-
-(** ** Edge-subset counting (§8.1, item (0) "Counting BBC")
-
-    At p = 1/2, Bernoulli bond percolation is the uniform distribution
-    over the 2^(size E) subsets of edges (here all edge weights are
-    equal), so connection probabilities at p = 1/2 are counts of
-    connecting subsets divided by 2^(size E) — the "Counting BBC" of
-    §8.1 (0) is "a restatement of the BBC in the case p = 1/2". *)
-
-Definition count_conn (E : ngraph) (x y : 'I_m) : nat :=
-  #| [set S : {set 'I_(size E)} | conn_sub E S x y] |.
-
-(** Connection probability at p = 1/2 (§1: P_{1/2}[u ↔ v]). *)
-Definition prob_conn (E : ngraph) (x y : 'I_m) : rat :=
-  ((count_conn E x y)%:R / (2 ^ size E)%:R)%R.
 
 End Graphs.
 
@@ -138,29 +108,39 @@ Definition fan_edges (a b c off : nat) : ngraph :=
 (** ** The counterexample graph on 82 vertices (§4.2, Remark 4.2)
 
     Hollom's hypergraph H (Figure 3.1): vertices u_1..u_10 (we use
-    0-based u_1 = 0, ..., u_10 = 9) and six 3-edges, listed here in the
-    order (⊳) of the red path ρ (§3.3); each triple is (a, b, c) with a
-    the transversal vertex.  "Take Hollom's hypergraph H from Figure 3.1
-    and substitute for each 3-hyperedge with a graph G_n from Lemma 4.1,
-    placing it so a is a transversal vertex while b = v_1 and c = v_n"
-    (§4.2), with n = 14 (Remark 4.2): 10 + 6·12 = 82 vertices. *)
+    0-based u_1 = 0, ..., u_10 = 9) and six 3-edges (a, b, c) with a
+    the transversal vertex.  "Take Hollom's hypergraph H from Figure
+    3.1 and substitute for each 3-hyperedge with a graph G_n from Lemma
+    4.1, placing it so a is a transversal vertex while b = v_1 and
+    c = v_n" (§4.2), with n = 14 (Remark 4.2): 10 + 6·12 = 82 vertices.
 
-Definition hyperedges : seq (nat * nat * nat) :=
-  [:: (1,0,2)   (* (u_1,u_2,u_3) : transversal u_2 *)
-  ;   (1,3,4)   (* (u_2,u_4,u_5) : transversal u_2 *)
-  ;   (6,4,5)   (* (u_5,u_6,u_7) : transversal u_7 *)
-  ;   (6,3,7)   (* (u_4,u_7,u_8) : transversal u_7 *)
-  ;   (8,2,5)   (* (u_3,u_6,u_9) : transversal u_9 *)
-  ;   (8,7,9)   (* (u_8,u_9,u_10): transversal u_9 *)
-  ].
+    Below, one [fan_edges] call per hyperedge — the auditor checks the
+    six lines one by one against Figure 3.1; the interior vertices of
+    the fans are numbered 10+12j .. 22+12j so the six blocks of 12
+    vertices do not overlap.  (The paper enumerates the hyperedges by
+    appearance along the red path ρ (§3.3): same hyperedge set, only
+    the listing order differs.) *)
 
 Definition G82E : ngraph :=
-  flatten [seq let '(a,b,c) := nth (0,0,0) hyperedges j in
-               fan_edges a b c (10 + 12 * j) | j <- iota 0 6].
+     fan_edges 1 0 2 10   (* (u_1,u_2,u_3), transversal u_2 *)
+  ++ fan_edges 1 3 4 22   (* (u_2,u_4,u_5), transversal u_2 *)
+  ++ fan_edges 6 4 5 34   (* (u_5,u_6,u_7), transversal u_7 *)
+  ++ fan_edges 6 3 7 46   (* (u_4,u_7,u_8), transversal u_7 *)
+  ++ fan_edges 8 2 5 58   (* (u_3,u_6,u_9), transversal u_9 *)
+  ++ fan_edges 8 7 9 70.  (* (u_8,u_9,u_10), transversal u_9 *)
 
 Definition n82 : nat := 82.       (* |V| = 82 (Remark 4.2) *)
 
 Definition T82 : seq nat := [:: 1; 6; 8]. (* T = {u_2,u_7,u_9} (Fig. 3.1) *)
+
+(** Kernel-checked sanity (the auditor does not need to do the
+    arithmetic): every edge endpoint is a vertex of the graph, and
+    there are as many edges as expected. *)
+Example G82E_in_range : all (fun e => (e.1 < n82) && (e.2 < n82)) G82E.
+Proof. by []. Qed.
+
+Example G82E_size : size G82E = 162.
+Proof. by []. Qed.
 
 (** ** The main theorem (Theorem 1.2, optimized as in Remark 4.2)
 
@@ -168,10 +148,12 @@ Definition T82 : seq nat := [:: 1; 6; 8]. (* T = {u_2,u_7,u_9} (Fig. 3.1) *)
     hypergraph, in the bunkbed of the 82-vertex graph with posts at
     u_2, u_7, u_9:  P^bb_{1/2}[u ↔ v] < P^bb_{1/2}[u ↔ v']. *)
 
-(* The source u_1 and target u_10 in the two copies. *)
-Definition src : 'I_(2 * n82) := insubd ord0 (enc 0 false).   (* (u_1, bottom) *)
-Definition dst0 : 'I_(2 * n82) := insubd ord0 (enc 9 false). (* (u_10, bottom) *)
-Definition dst1 : 'I_(2 * n82) := insubd ord0 (enc 9 true).  (* (u_10, top) *)
+(* The source u_1 and target u_10 in the two copies (bottom/top).
+   Explicit Ordinal proofs (isT): an out-of-range index is a type
+   error here rather than a silent clamp to vertex 0. *)
+Definition src : 'I_(2 * n82) := @Ordinal (2 * n82) 0 isT.  (* u_1 bottom *)
+Definition dst0 : 'I_(2 * n82) := @Ordinal (2 * n82) 18 isT. (* u_10 bottom *)
+Definition dst1 : 'I_(2 * n82) := @Ordinal (2 * n82) 19 isT. (* u_10 top *)
 
 (** The final theorem lives, verbatim and fully proved, in
     [Main.v] as [Main.bunkbed_counterexample]:

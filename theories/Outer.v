@@ -4,11 +4,12 @@
     Hollom's hypergraph (Fig. 3.1 of arXiv:2410.02545): start from the
     discrete partition [disc10], then apply the six 3-uniform WZ
     hyperedges  [:: (1,0,2); (1,3,4); (6,4,5); (6,3,7); (8,2,5); (8,7,9)]
-    (the red-path order of Fig. 3.1), each substituted by the fan gadget
+    (in Figure-3.1 label order — not along the red path ρ; same
+    hyperedge set), each substituted by the fan gadget
     G_14 at p = 1/2 whose WZ 5-type counts over 2^27 edge subsets are
-    [W14] = [gadgetW5] (checked by [W14_eq]; the same five masses are
-    verified by kernel computation over the gadget's 2^27 edge subsets
-    in Gadget.v / Glue.v).
+    [W14] (exactly [gadgetW5], one shared literal; the same five
+    masses are verified by kernel computation over the gadget's 2^27
+    edge subsets in Gadget.v / Glue.v).
 
     Data model (ported from the verified prototype):
     - partitions = canonical min-representative codes [c : seq nat]
@@ -118,14 +119,9 @@ Definition tfold {B} (f : B -> seq nat -> N -> B) (t : table) (b : B) : B :=
 Definition gadgetW5 : N * N * N * N * N :=
   (59652328, 1, 29826157, 29826157, 14913085).
 
-(** ** Gadget W counts (n = 14, p = 1/2),
-       order (abc, a|bc, ab|c, ac|b, a|b|c) *)
-
-Definition W14 : N * N * N * N * N :=
-  (59652328, 1, 29826157, 29826157, 14913085)%N.
-
-Lemma W14_eq : W14 = gadgetW5.
-Proof. by vm_compute. Qed.
+(** under its paper name [W(G_14)]: exactly [gadgetW5] (a single
+    shared literal — no duplicate sync surface) *)
+Definition W14 : N * N * N * N * N := gadgetW5.
 
 (** ** WZ mixture step for hyperedge (a b c), merging the classes named
        in the 5-type state; [pmerge] is Part.v's canonical-code merge *)
@@ -489,10 +485,9 @@ by rewrite (nth_labs _ _ (ltn_ord i)) (nth_labs _ _ (ltn_ord j)).
 Qed.
 
 Lemma prestn_eq (c : seq nat) :
-  canon 10 c -> size c = 10 ->
-  prestn c keys5n = restrict5 c.
+  canon 10 c -> prestn c keys5n = restrict5 c.
 Proof.
-move=> hc _.
+move=> hc.
 apply: canon_eq.
 - exact: canon_prestn.
 - exact: (canon_prest _ _ _ _ hc (esym size_keys10)).

@@ -9,7 +9,7 @@
 
 From mathcomp Require Import boot finset fintype path.
 Require Import BinNums NArith.
-From Bunkbed Require Import Statement.
+From Bunkbed Require Import Statement Bunkbed.
 From Bunkbed Require Import AdjG82.
 From Bunkbed Require Import Part.
 From Bunkbed Require Import Gadget.

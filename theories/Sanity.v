@@ -14,6 +14,11 @@ From Bunkbed Require Import Statement.
 
 Local Open Scope nat_scope.
 
+(** Adjacency using every edge of E (§1: retained subgraph); lives
+    here since the trusted theorem only needs [adj_bb] directly. *)
+Definition adj_all (m : nat) (E : ngraph) : rel 'I_m :=
+  [rel x y : 'I_m | has (fun e => @edge_has m e x y) E].
+
 (** ** Bitmask reachability
 
     [bit v] is the singleton mask {v}; [nbrm E v] the mask of the
@@ -237,19 +242,17 @@ Qed.
 
 (** ** Sanity facts (computed by [vm_compute]) *)
 
-(** [src], [dst0], [dst1] are [insubd]-wrapped ordinals, which do not
-    reduce under [vm_compute] (the subtype-membership case analysis
-    matches on [idP], which is opaque); unwrap them to literals via
-    [val_insubd]. *)
+(** [src], [dst0], [dst1] are literal [Ordinal]s: their values are
+    immediate. *)
 
 Lemma val_src : (src = 0 :> nat).
-Proof. by rewrite val_insubd. Qed.
+Proof. by []. Qed.
 
 Lemma val_dst0 : (dst0 = 18 :> nat).
-Proof. by rewrite val_insubd. Qed.
+Proof. by []. Qed.
 
 Lemma val_dst1 : (dst1 = 19 :> nat).
-Proof. by rewrite val_insubd. Qed.
+Proof. by []. Qed.
 
 Lemma sanity_edges : size G82E = 162.
 Proof. by vm_compute. Qed.

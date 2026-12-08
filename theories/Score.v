@@ -141,7 +141,7 @@ have hj : m./2 < 5.
                                     leq_addl.
   exact: (leq_ltn_trans h2 hm).
 have hsz : forall j0, size [:: ithd q1 j0; ithd q2 j0 + 10] = 2 by [].
-rewrite {1}hm2 /combine.
+rewrite [X in nth _ _ X = _]hm2 /combine.
 by rewrite (nth_flatten2 _ _ _ _ _ _ hsz ho hj); case: (odd m).
 Qed.
 

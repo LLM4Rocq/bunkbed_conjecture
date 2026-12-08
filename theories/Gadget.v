@@ -19,11 +19,11 @@
     edge (v_k, v_{k+1}) paired with the next spoke (a, v_{k+1})).
     The Markov state is the partition of {a, b, current path vertex};
     the transitions are justified by [connect_add_pair] (Part.v) and
-    the counts by the binary split/cast of edge index sets (Count.v,
-    mirrored here under local names [gsetU]/[gcast_ord_set]). *)
+    the counts by the binary split/cast of edge index sets (Count.v's
+    [setU]/[cast_ord_set]). *)
 
 From mathcomp Require Import boot fintype finset path.
-From Bunkbed Require Import Statement Part.
+From Bunkbed Require Import Statement Part Bunkbed Count.
 Require Import BinNums NArith.
 
 (* [path] shadows [fintype.split]: re-import so the ordinal split wins. *)
@@ -31,89 +31,11 @@ Import fintype.
 
 Local Open Scope nat_scope.
 
-(** ** Binary splits and casts (local mirrors of Count.v's)
+(** ** Binary splits and casts
 
-    Kept under the local names [gsetL]/[gsetR]/[gsetU] so the chain DP
-    below needs no cast conversion (identical statements to Count.v's,
-    but with the shapes displayed here; tide over refactor: replace by
-    the Count.v originals). *)
-
-Definition gsetL (m1 m2 : nat) (S : {set 'I_(m1 + m2)}) : {set 'I_m1} :=
-  [set i | lshift m2 i \in S].
-
-Definition gsetR (m1 m2 : nat) (S : {set 'I_(m1 + m2)}) : {set 'I_m2} :=
-  [set j | rshift m1 j \in S].
-
-Definition gsetU (m1 m2 : nat) (A : {set 'I_m1}) (B : {set 'I_m2})
-  : {set 'I_(m1 + m2)} :=
-  [set x | match split x with inl i => i \in A | inr j => j \in B end].
-
-Arguments gsetL {m1 m2} _.
-Arguments gsetR {m1 m2} _.
-Arguments gsetU {m1 m2} _ _.
-
-Lemma gsplit_lshift (m n : nat) (i : 'I_m) : split (lshift n i) = inl i.
-Proof. by rewrite -[lshift n i]/(unsplit (inl _ i)) unsplitK. Qed.
-
-Lemma gsplit_rshift (m n : nat) (j : 'I_n) : split (rshift m j) = inr j.
-Proof. by rewrite -[rshift m j]/(unsplit (inr _ j)) unsplitK. Qed.
-
-Lemma gsetUL (m1 m2 : nat) (A : {set 'I_m1}) (B : {set 'I_m2}) :
-  gsetL (gsetU A B) = A.
-Proof. by apply/setP => i; rewrite !inE gsplit_lshift. Qed.
-
-Lemma gsetUR (m1 m2 : nat) (A : {set 'I_m1}) (B : {set 'I_m2}) :
-  gsetR (gsetU A B) = B.
-Proof. by apply/setP => j; rewrite !inE gsplit_rshift. Qed.
-
-Lemma gsetLRK (m1 m2 : nat) (S : {set 'I_(m1 + m2)}) :
-  gsetU (gsetL S) (gsetR S) = S.
-Proof.
-apply/setP => x; rewrite inE.
-case: (split_ordP x) => [j -> | k ->]; by rewrite !inE ?gsplit_lshift ?gsplit_rshift.
-Qed.
-
-(** Transport of edge sets along an equality of the size bound *)
-
-Definition gcast_ord_set (n n' : nat) (e : n = n') (S : {set 'I_n})
-  : {set 'I_n'} := (@cast_ord _ _ e) @: S.
-
-Arguments gcast_ord_set {n n'} e _.
-
-Lemma gimset_comp (aT rT sT : finType) (f : aT -> rT) (g : rT -> sT)
-      (A : {set aT}) :
-  g @: (f @: A) = (g \o f) @: A.
-Proof.
-apply/setP => y; apply/imsetP/imsetP => [[x /imsetP[z Hz ->] ->] | [x Hx ->]].
-  by exists z.
-exists (f x); last done.
-by apply/imsetP; exists x.
-Qed.
-
-Lemma gcast_ord_setE (n n' : nat) (e : n = n') (S : {set 'I_n})
-      (t : 'I_n') :
-  (t \in gcast_ord_set e S) = (@cast_ord _ _ (esym e) t \in S).
-Proof.
-apply/imsetP/idP => [[i Hi ixt] | Ht].
-  by rewrite ixt (@cast_ordK _ _ e).
-by exists (@cast_ord _ _ (esym e) t) => //; rewrite (@cast_ordKV _ _ e).
-Qed.
-
-Lemma gcast_ord_setK (n n' : nat) (e : n = n') :
-  cancel (gcast_ord_set e) (gcast_ord_set (esym e)).
-Proof.
-have cK : (@cast_ord _ _ (esym e)) \o (@cast_ord _ _ e) =1 fun i => i
-  by move=> i; apply: (@cast_ordK _ _ e).
-by move=> S; rewrite /gcast_ord_set gimset_comp (eq_imset _ cK) imset_id.
-Qed.
-
-Lemma gcast_ord_setKV (n n' : nat) (e : n = n') :
-  cancel (gcast_ord_set (esym e)) (gcast_ord_set e).
-Proof.
-have cKV : (@cast_ord _ _ e) \o (@cast_ord _ _ (esym e)) =1 fun i => i
-  by move=> i; apply: (@cast_ordKV _ _ e).
-by move=> S; rewrite /gcast_ord_set gimset_comp (eq_imset _ cKV) imset_id.
-Qed.
+    [setL]/[setR]/[setU] over ['I_(m1 + m2)], the size-bound cast
+    [cast_ord_set], and their split/cancel lemmas are the Count.v
+    originals (imported above). *)
 
 (** ** Small boolean/index utilities *)
 
@@ -202,35 +124,39 @@ Proof. by []. Qed.
 
 Lemma adjs_cast (n m1 m2 : nat) (E : ngraph) (e : m1 = m2)
       (A : {set 'I_m1}) :
-  adjs n m1 E A =2 adjs n m2 E (gcast_ord_set e A).
+  adjs n m1 E A =2 adjs n m2 E (cast_ord_set e A).
 Proof.
 move=> x y. rewrite /adjs /=.
 rewrite (has_enum _ (fun i : 'I_m1 =>
   (i \in A) && edge_has n (nth (0,0) E i) x y)).
 rewrite (has_enum _ (fun i : 'I_m2 =>
-  (i \in gcast_ord_set e A) && edge_has n (nth (0,0) E i) x y)).
+  (i \in cast_ord_set e A) && edge_has n (nth (0,0) E i) x y)).
 apply: esym.
 rewrite (exists_cast _ _ e
   (fun i => (i \in A) && edge_has n (nth (0,0) E i) x y)).
 apply: eq_existsb => j.
-rewrite gcast_ord_setE.
+(* inline memb. eq. of [cast_ord_set], formerly the local [gcast_ord_setE] *)
+have -> : (j \in cast_ord_set e A) = (@cast_ord _ _ (esym e) j \in A).
+  apply/imsetP/idP => [[i Hi ixt] | Hj].
+    by rewrite ixt (@cast_ordK _ _ e).
+  by exists (@cast_ord _ _ (esym e) j) => //; rewrite (@cast_ordKV _ _ e).
 by rewrite (_ : val (cast_ord (esym e) j) = j).
 Qed.
 
 Lemma adjs_cat (n m1 m2 : nat) (E1 E2 : ngraph) (hE1 : m1 = size E1)
       (A : {set 'I_m1}) (B : {set 'I_m2}) :
-  adjs n (m1 + m2) (E1 ++ E2) (gsetU A B) =2
+  adjs n (m1 + m2) (E1 ++ E2) (setU A B) =2
   [rel x y | adjs n m1 E1 A x y || adjs n m2 E2 B x y].
 Proof.
 move=> x y. rewrite /adjs /= !has_enum exists_split.
 congr (_ || _).
   apply: eq_existsb => i.
   have vl : (lshift m2 i : nat) = i by [].
-  rewrite inE gsplit_lshift vl nth_cat -hE1 ltn_ord /=.
+  rewrite inE split_lshift vl nth_cat -hE1 ltn_ord /=.
   by [].
 apply: eq_existsb => j.
 have vr : (rshift m1 j : nat) = m1 + j by [].
-rewrite inE gsplit_rshift vr nth_cat -hE1 ltnNge leq_addr /= addKn.
+rewrite inE split_rshift vr nth_cat -hE1 ltnNge leq_addr /= addKn.
 by [].
 Qed.
 
@@ -878,7 +804,7 @@ Proof. by case: b. Qed.
 Lemma qstep (k : nat) (h1 : 1 <= k) (hk : (1 <= k <= 12))
       (hkA : (1 <= k <= 14)) (hk14 : (1 <= k.+1 <= 14))
       (A : {set 'I_((k.*2).-1)}) (q : {set 'I_2}) :
-  ptype (k.+1) hk14 (gcast_ord_set (esz_step k h1) (gsetU A q)) =
+  ptype (k.+1) hk14 (cast_ord_set (esz_step k h1) (setU A q)) =
   gstep (ptype k hkA A) (ord0 \in q) (Ordinal (ltnSn 1) \in q).
 Proof.
 rewrite /ptype.
@@ -898,14 +824,14 @@ have huw : VO (k.+1) hk14 != BO.
 have hvw : VO (k.+1) hk14 != VO k hkA.
   by rewrite voeqv; apply: vnat_ne hkn.
 have e : adjs n ((k.+1).*2).-1 (preE (k.+1))
-           (gcast_ord_set (esz_step k h1) (gsetU A q))
+           (cast_ord_set (esz_step k h1) (setU A q))
          =2 runion (runion (adjs n (k.*2).-1 (preE k) A)
                      (@rpif n (VO k hkA) (VO (k.+1) hk14) (ord0 \in q)))
                    (@rpif n AO (VO (k.+1) hk14) (Ordinal (ltnSn 1) \in q)).
   move=> x y.
   rewrite
     -(adjs_cast n ((k.*2).-1 + 2) ((k.+1).*2).-1 (preE (k.+1))
-        (esz_step k h1) (gsetU A q))
+        (esz_step k h1) (setU A q))
     (preS k h1)
     (adjs_cat n ((k.*2).-1) 2 (preE k) (pedge k)
         (esym (size_preE k hkA)) A q)
@@ -1039,32 +965,32 @@ Qed.
 
 (** transport of sums through an index cast *)
 Lemma sum_cast (m1 m2 : nat) (e : m1 = m2) (F : {set 'I_m2} -> nat) :
-  \sum_(S : {set 'I_m2}) F S = \sum_(S' : {set 'I_m1}) F (gcast_ord_set e S').
+  \sum_(S : {set 'I_m2}) F S = \sum_(S' : {set 'I_m1}) F (cast_ord_set e S').
 Proof.
 have hc : forall S : {set 'I_m2}, predT S ->
-  gcast_ord_set e (gcast_ord_set (esym e) S) = S.
-  by move=> S _; apply: gcast_ord_setKV.
-rewrite (reindex_onto (gcast_ord_set e) (gcast_ord_set (esym e)) hc).
+  cast_ord_set e (cast_ord_set (esym e) S) = S.
+  by move=> S _; apply: cast_ord_setKV.
+rewrite (reindex_onto (cast_ord_set e) (cast_ord_set (esym e)) hc).
 have hl : (fun S : {set 'I_m1} =>
-           predT (gcast_ord_set e S) &&
-           (gcast_ord_set (esym e) (gcast_ord_set e S) == S)) =1 predT.
-  by move=> S; rewrite gcast_ord_setK eqxx.
+           predT (cast_ord_set e S) &&
+           (cast_ord_set (esym e) (cast_ord_set e S) == S)) =1 predT.
+  by move=> S; rewrite cast_ord_setK eqxx.
 by rewrite (eq_bigl _ _ hl).
 Qed.
 
 (** binary-split currying of sums over subsets *)
 Lemma gset_curry (m1 m2 : nat) (F : {set 'I_(m1 + m2)} -> nat) :
   \sum_(S : {set 'I_(m1 + m2)}) F S =
-  \sum_(A : {set 'I_m1}) \sum_(q : {set 'I_m2}) F (gsetU A q).
+  \sum_(A : {set 'I_m1}) \sum_(q : {set 'I_m2}) F (setU A q).
 Proof.
-pose h := fun p : {set 'I_m1} * {set 'I_m2} => gsetU p.1 p.2.
-pose h' := fun S : {set 'I_(m1 + m2)} => (gsetL S, gsetR S).
+pose h := fun p : {set 'I_m1} * {set 'I_m2} => setU p.1 p.2.
+pose h' := fun S : {set 'I_(m1 + m2)} => (setL S, setR S).
 have hc : forall S : {set 'I_(m1 + m2)}, predT S -> h (h' S) = S.
-  by move=> S _; apply: gsetLRK.
+  by move=> S _; apply: setLRK.
 rewrite (reindex_onto h h' hc).
 have hl : (fun p : {set 'I_m1} * {set 'I_m2} =>
            predT (h p) && (h' (h p) == p)) =1 predT.
-  by move=> [A q]; rewrite /h /h' /= gsetUL gsetUR ?eqxx.
+  by move=> [A q]; rewrite /h /h' /= setUL setUR ?eqxx.
 by rewrite (eq_bigl _ _ hl) pair_big.
 Qed.
 
@@ -1116,7 +1042,7 @@ Definition gmul (t s : nat) : nat :=
 Lemma dp_step (k : nat) (h1 : 1 <= k) (hkA : (1 <= k <= 14))
       (hk14 : (1 <= k.+1 <= 14))
       (htrans : forall (A : {set 'I_((k.*2).-1)}) (q : {set 'I_2}),
-         ptype (k.+1) hk14 (gcast_ord_set (esz_step k h1) (gsetU A q))
+         ptype (k.+1) hk14 (cast_ord_set (esz_step k h1) (setU A q))
          = gstep (ptype k hkA A) (ord0 \in q)
                   (Ordinal (ltnSn 1) \in q))
       (s : nat) :
@@ -1136,22 +1062,22 @@ have hsum :
 have hcast :
   \sum_(S : {set 'I_(((k.+1).*2).-1)}) inat (ptype (k.+1) hk14 S == s)
   = \sum_(S : {set 'I_((k.*2).-1 + 2)})
-      inat (ptype (k.+1) hk14 (gcast_ord_set (esz_step k h1) S) == s).
+      inat (ptype (k.+1) hk14 (cast_ord_set (esz_step k h1) S) == s).
   by rewrite (sum_cast _ _ (esz_step k h1)
        (fun S => inat (ptype (k.+1) hk14 S == s))).
 have hcurry :
   \sum_(S : {set 'I_((k.*2).-1 + 2)})
-    inat (ptype (k.+1) hk14 (gcast_ord_set (esz_step k h1) S) == s)
+    inat (ptype (k.+1) hk14 (cast_ord_set (esz_step k h1) S) == s)
   = \sum_(A : {set 'I_((k.*2).-1)}) \sum_(q : {set 'I_2})
-      inat (ptype (k.+1) hk14 (gcast_ord_set (esz_step k h1)
-                     (gsetU A q)) == s).
+      inat (ptype (k.+1) hk14 (cast_ord_set (esz_step k h1)
+                     (setU A q)) == s).
   by rewrite (gset_curry _ 2
     (fun S => inat (ptype (k.+1) hk14
-                  (gcast_ord_set (esz_step k h1) S) == s))).
+                  (cast_ord_set (esz_step k h1) S) == s))).
 have hstep :
   \sum_(A : {set 'I_((k.*2).-1)}) \sum_(q : {set 'I_2})
-    inat (ptype (k.+1) hk14 (gcast_ord_set (esz_step k h1)
-                   (gsetU A q)) == s)
+    inat (ptype (k.+1) hk14 (cast_ord_set (esz_step k h1)
+                   (setU A q)) == s)
   = \sum_(A : {set 'I_((k.*2).-1)}) \sum_(q : {set 'I_2})
       inat (gstep (ptype k hkA A) (ord0 \in q)
              (Ordinal (ltnSn 1) \in q) == s).
@@ -1451,7 +1377,7 @@ Qed.
 Lemma qstep_last (h1 : 1 <= 13)
       (hkA : (1 <= 13 <= 14)) (hk14 : (1 <= 14 <= 14))
       (A : {set 'I_((13.*2).-1)}) (q : {set 'I_2}) :
-  ptype 14 hk14 (gcast_ord_set (esz_step 13 h1) (gsetU A q))
+  ptype 14 hk14 (cast_ord_set (esz_step 13 h1) (setU A q))
   = gstep (ptype 13 hkA A) (ord0 \in q) (Ordinal (ltnSn 1) \in q).
 Proof.
 have hk13 : (1 <= 13 <= 13) by [].
@@ -1479,7 +1405,7 @@ have hwC : forall x : 'I_n,
   connect (adjs n (13.*2).-1 (preE 13) A) CO x = (CO == x).
   move=> x; rewrite -hv14; apply: (freshE_last hkA hk14 A x).
 have e : adjs n ((13.+1).*2).-1 (preE (13.+1))
-           (gcast_ord_set (esz_step 13 h1) (gsetU A q))
+           (cast_ord_set (esz_step 13 h1) (setU A q))
          =2 runion (runion (adjs n (13.*2).-1 (preE 13) A)
                       (@rpif n (VO 13 hkA) (VO 14 hk14) (ord0 \in q)))
                     (@rpif n AO (VO 14 hk14)
@@ -1487,7 +1413,7 @@ have e : adjs n ((13.+1).*2).-1 (preE (13.+1))
   move=> x' y'.
   rewrite
     -(adjs_cast n ((13.*2).-1 + 2) ((13.+1).*2).-1 (preE 13.+1)
-        (esz_step 13 h1) (gsetU A q))
+        (esz_step 13 h1) (setU A q))
     (preS 13 h1)
     (adjs_cat n ((13.*2).-1) 2 (preE 13) (pedge 13)
         (esym (size_preE 13 hkA)) A q)
@@ -1529,7 +1455,7 @@ have h1 : (1 <= m.+1) by [].
 have hmA13 : m.+1 <= 13 := leq_trans (leqnSn m.+1) hm13.
 have hds : nth 0 (dseq m.+1) s = nth 0 (dstep (dseq m)) s by [].
 have htrans : forall (A : {set 'I_(((m.+1).*2).-1)}) (q : {set 'I_2}),
-  ptype (m.+2) hkG (gcast_ord_set (esz_step (m.+1) h1) (gsetU A q))
+  ptype (m.+2) hkG (cast_ord_set (esz_step (m.+1) h1) (setU A q))
   = gstep (ptype (m.+1) hkA A) (ord0 \in q)
            (Ordinal (ltnSn 1) \in q).
   by move=> A q; exact: qstep (m.+1) h1 hmq hkA hkG A q.
@@ -1550,7 +1476,7 @@ have hm13 : (13 <= 13) by [].
 have h1 : (1 <= 13) by [].
 have hds : nth 0 (dseq 13) s = nth 0 (dstep (dseq 12)) s by [].
 have htrans : forall (A : {set 'I_((13.*2).-1)}) (q : {set 'I_2}),
-  ptype 14 hk (gcast_ord_set (esz_step 13 h1) (gsetU A q))
+  ptype 14 hk (cast_ord_set (esz_step 13 h1) (setU A q))
   = gstep (ptype 13 hkA A) (ord0 \in q) (Ordinal (ltnSn 1) \in q).
   by move=> A q; exact: qstep_last h1 hkA hk A q.
 rewrite hds -(dstep_eq (dseq 12) (dseq_size 12) s hs).

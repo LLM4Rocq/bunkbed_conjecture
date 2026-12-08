@@ -11,6 +11,31 @@
 From mathcomp Require Import boot finset fintype path.
 From Bunkbed Require Import Statement.
 
+(** Adjacency using only the edges selected by S : {set 'I_(size E)}
+    (§1: "each edge is deleted independently [...] and otherwise
+    retained"); the trusted theorem only needs [adj_bb] directly, so
+    this lives in the development layer. *)
+Definition adj_sel (m : nat) (E : ngraph) (S : {set 'I_(size E)})
+  : rel 'I_m :=
+  [rel x y : 'I_m | has (fun i : 'I_(size E) =>
+              (i \in S) && edge_has m (nth (0,0) E i) x y)
+              (enum 'I_(size E))].
+
+(** halving an ['I_(2 * m)] index stays below [m] *)
+Lemma half_lt (m : nat) (x : 'I_(2 * m)) : (x./2)%N < m.
+Proof.
+have hi2m : (x : nat) < 2 * m := ltn_ord x.
+rewrite ltnNge; apply/negP => hge.
+have hm2 : m.*2 <= (x : nat)./2.*2 by rewrite leq_double.
+have hi3 : 2 * m <= (x : nat).
+  set J := (x : nat).
+  have m2 : 2 * m = m.*2 by rewrite mulnC muln2.
+  rewrite -(odd_double_half J) m2.
+  apply: (leq_trans hm2).
+  by rewrite (addnC (odd J)) leq_addr.
+by rewrite leqNgt hi2m in hi3.
+Qed.
+
 (** ** Splitting booleans over 'I_(2*m) along (k, b) ↔ 2k+b *)
 
 Section Split2.
@@ -40,17 +65,7 @@ Lemma has_split2 (P : 'I_(2 * m) -> bool) :
 Proof.
 apply/idP/idP.
   move=> /existsP [i hi].
-  have hi2m : (i : nat) < 2 * m := ltn_ord i.
-  have hk : (i./2)%N < m.
-    rewrite ltnNge; apply/negP => hge.
-    have hm2 : m.*2 <= (i : nat)./2.*2 by rewrite leq_double.
-    have hi3 : 2 * m <= (i : nat).
-      set J := (i : nat).
-      have m2 : 2 * m = m.*2 by rewrite mulnC muln2.
-      rewrite -(odd_double_half J) m2.
-      apply: (leq_trans hm2).
-      by rewrite (addnC (odd J)) leq_addr.
-    by rewrite leqNgt hi2m in hi3.
+  have hk : (i./2)%N < m := half_lt m i.
   have hE : ord2 (Ordinal hk) (odd (i : nat)) = i.
     apply: ord_inj.
     have decomp := odd_double_half (i : nat).
@@ -136,7 +151,7 @@ Definition copyset (S : {set 'I_(size (horiz_of E))}) (b : bool)
 Definition adj_copy (b : bool) (Sb : {set 'I_(size E)}) : rel 'I_(2 * n) :=
   [rel x y | has (fun k : 'I_(size E) =>
       (k \in Sb) &&
-      @edge_has (2*n) (enc (nth (0,0) E k).1 b, enc (nth (0,0) E k).2 b)
+      edge_has (2*n) (enc (nth (0,0) E k).1 b, enc (nth (0,0) E k).2 b)
       x y)
     (enum 'I_(size E))].
 
@@ -168,17 +183,17 @@ Lemma adj_bb_split (T : seq nat) (S : {set 'I_(size (horiz_of E))})
   adj_bb n E T S x y =
   adj_copy false (copyset S false) x y ||
   adj_copy true (copyset S true) x y ||
-  has (fun p => @edge_has (2*n) p x y) (posts_of T).
+  has (fun p => edge_has (2*n) p x y) (posts_of T).
 Proof.
 rewrite /adj_bb /= has_enum.
 set QA := (fun i : 'I_(size (horiz_of E)) =>
-             (i \in S) && @edge_has (2*n) (nth (0,0) (horiz_of E) i) x y).
+             (i \in S) && edge_has (2*n) (nth (0,0) (horiz_of E) i) x y).
 have Kb (b : bool) :
     [exists k : 'I_(size E), QA (hord2 k b)] =
     adj_copy b (copyset S b) x y.
   have pt (k : 'I_(size E)) : QA (hord2 k b) =
     ((k \in copyset S b) &&
-     @edge_has (2*n) (enc (nth (0,0) E k).1 b, enc (nth (0,0) E k).2 b)
+     edge_has (2*n) (enc (nth (0,0) E k).1 b, enc (nth (0,0) E k).2 b)
      x y).
     by rewrite /QA nth_horiz /copyset inE.
   rewrite /adj_copy /= has_enum.
@@ -266,16 +281,7 @@ Lemma hord2_surj (i : 'I_(size (horiz_of E))) :
 Proof.
 have hi2m : (i : nat) < 2 * size E.
   by rewrite -size_horiz; exact: ltn_ord.
-have hk : (i./2)%N < size E.
-  rewrite ltnNge; apply/negP => hge.
-  have hm2 : (size E).*2 <= (i : nat)./2.*2 by rewrite leq_double.
-  have hi3 : 2 * size E <= (i : nat).
-    set J := (i : nat).
-    have m2 : 2 * size E = (size E).*2 by rewrite mulnC muln2.
-    rewrite -(odd_double_half J) m2.
-    apply: (leq_trans hm2).
-    by rewrite (addnC (odd J)) leq_addr.
-  by rewrite leqNgt hi2m in hi3.
+have hk : (i./2)%N < size E := half_lt (size E) (Ordinal hi2m).
 exists (Ordinal hk), (odd (i : nat)).
 apply: ord_inj.
 have decomp := odd_double_half (i : nat).
@@ -330,22 +336,8 @@ Section CopyLift.
 
 Variable m : nat.  (* vertices of the base graph *)
 
-Lemma half_lt (x : 'I_(2 * m)) : (x./2)%N < m.
-Proof.
-have hi2m : (x : nat) < 2 * m := ltn_ord x.
-rewrite ltnNge; apply/negP => hge.
-have hm2 : m.*2 <= (x : nat)./2.*2 by rewrite leq_double.
-have hi3 : 2 * m <= (x : nat).
-  set J := (x : nat).
-  have m2 : 2 * m = m.*2 by rewrite mulnC muln2.
-  rewrite -(odd_double_half J) m2.
-  apply: (leq_trans hm2).
-  by rewrite (addnC (odd J)) leq_addr.
-by rewrite leqNgt hi2m in hi3.
-Qed.
-
 (** the base vertex of a bunkbed vertex *)
-Definition half_ord (x : 'I_(2 * m)) : 'I_m := Ordinal (half_lt x).
+Definition half_ord (x : 'I_(2 * m)) : 'I_m := Ordinal (half_lt m x).
 
 Lemma val_half_ord (x : 'I_(2 * m)) : (half_ord x : nat) = (x./2)%N.
 Proof. by []. Qed.
@@ -381,9 +373,9 @@ Qed.
 
 (** edges of copy b lift exactly the base-edge test on halves *)
 Lemma edge_has_enc (e : nedge) (b : bool) (x y : 'I_(2 * m)) :
-  @edge_has (2 * m) (enc e.1 b, enc e.2 b) x y =
+  edge_has (2 * m) (enc e.1 b, enc e.2 b) x y =
   (b == odd x) && (b == odd y) &&
-  @edge_has m e (half_ord x) (half_ord y).
+  edge_has m e (half_ord x) (half_ord y).
 Proof.
 rewrite /edge_has /= !enc_eq ?val_half_ord /=.
 by case: (b == odd x); case: (b == odd y);
@@ -393,7 +385,7 @@ Qed.
 
 (** the adjacency of copy b is the b-lift of the selected adjacency *)
 Lemma adj_copy_blift (E : ngraph) (b : bool) (Sb : {set 'I_(size E)}) :
-  adj_copy m E b Sb =2 blift b (@adj_sel m E Sb).
+  adj_copy m E b Sb =2 blift b (adj_sel m E Sb).
 Proof.
 move=> x y. rewrite /adj_copy /= /blift /= /adj_sel /=.
 apply/idP/idP.
@@ -529,10 +521,10 @@ Variable n : nat.  (* vertices of the base graph *)
 
 (** one post as a relation *)
 Definition postR (t : nat) : rel 'I_(2 * n) :=
-  [rel x y | @edge_has (2 * n) (enc t false, enc t true) x y].
+  [rel x y | edge_has (2 * n) (enc t false, enc t true) x y].
 
 Lemma posts_hasE (T : seq nat) (x y : 'I_(2 * n)) :
-  has (fun p => @edge_has (2 * n) p x y) (posts_of T) =
+  has (fun p => edge_has (2 * n) p x y) (posts_of T) =
   has (fun t => postR t x y) T.
 Proof.
 rewrite /posts_of has_map.

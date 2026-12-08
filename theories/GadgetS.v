@@ -16,7 +16,7 @@
     three impossible ones are discharged by transitivity. *)
 
 From mathcomp Require Import boot fintype finset path.
-From Bunkbed Require Import Statement Part Perc.
+From Bunkbed Require Import Statement Part Perc Bunkbed AdjG82.
 
 Local Open Scope nat_scope.
 
@@ -134,7 +134,7 @@ have hT1 : connect (fanR S) va vb -> connect (fanR S) va vc ->
            connect (fanR S) vb vc.
   move=> hab hac.
   have hba : connect (fanR S) vb va
-    by rewrite (@connect_symmetric _ _ hS); exact: hab.
+    by rewrite (connect_symmetric _ _ hS); exact: hab.
   exact: connect_trans hba hac.
 have hT2 : connect (fanR S) va vb -> connect (fanR S) vb vc ->
            connect (fanR S) va vc.
@@ -143,7 +143,7 @@ have hT3 : connect (fanR S) va vc -> connect (fanR S) vb vc ->
            connect (fanR S) va vb.
   move=> hac hbc.
   have hcb : connect (fanR S) vc vb
-    by rewrite (@connect_symmetric _ _ hS); exact: hbc.
+    by rewrite (connect_symmetric _ _ hS); exact: hbc.
   exact: connect_trans hac hcb.
 move=> i j.
 have [->|[->|->]] := ord3E i; have [->|[->|->]] := ord3E j;
@@ -155,9 +155,9 @@ have [->|[->|->]] := ord3E i; have [->|[->|->]] := ord3E j;
   first [ done
         | exact: h01 | exact: h02 | exact: h12
         | exact: connect0
-        | rewrite (@connect_symmetric _ _ hS vb va); exact: h01
-        | rewrite (@connect_symmetric _ _ hS vc va); exact: h02
-        | rewrite (@connect_symmetric _ _ hS vc vb); exact: h12
+        | rewrite (connect_symmetric _ _ hS vb va); exact: h01
+        | rewrite (connect_symmetric _ _ hS vc va); exact: h02
+        | rewrite (connect_symmetric _ _ hS vc vb); exact: h12
         | have hh := hT1 h01 h02; rewrite h12 in hh; discriminate hh
         | have hh := hT2 h01 h12; rewrite h02 in hh; discriminate hh
         | have hh := hT3 h02 h12; rewrite h01 in hh; discriminate hh ].
@@ -181,51 +181,27 @@ apply/idP/idP; last first.
   exact: ht.
 rewrite /Summ /= => /andP [/andP [hu hv] hconn].
 move: hconn; rewrite hu hv /=.
+have hex (i j : 'I_3) :
+  connect (fanR S) (vtx i) (vtx j) ->
+  [exists k : 'I_3, [exists l : 'I_3,
+      (vtx k == vtx i) && (vtx l == vtx j) && tcliq (istate S) k l]].
+  move=> hconn.
+  apply/existsP; exists i; apply/existsP; exists j.
+  have -> : vtx i == vtx i by exact: eqxx (vtx i).
+  have -> : vtx j == vtx j by exact: eqxx (vtx j).
+  by rewrite -(fan_conn_tcliq S i j); exact: hconn.
 move: hu hv; rewrite /Wfan /=.
 move=> /orP [/orP [/eqP -> | /eqP ->] | /eqP -> ];
   move=> /orP [/orP [/eqP -> | /eqP ->] | /eqP -> ].
-- move=> hconn.
-  apply/existsP; exists o30; apply/existsP; exists o30.
-  have -> : vtx o30 == va by exact: eqxx va.
-  by rewrite -(fan_conn_tcliq S o30 o30); exact: hconn.
-- move=> hconn.
-  apply/existsP; exists o30; apply/existsP; exists o31.
-  have -> : vtx o30 == va by exact: eqxx va.
-  have -> : vtx o31 == vb by exact: eqxx vb.
-  by rewrite -(fan_conn_tcliq S o30 o31); exact: hconn.
-- move=> hconn.
-  apply/existsP; exists o30; apply/existsP; exists o32.
-  have -> : vtx o30 == va by exact: eqxx va.
-  have -> : vtx o32 == vc by exact: eqxx vc.
-  by rewrite -(fan_conn_tcliq S o30 o32); exact: hconn.
-- move=> hconn.
-  apply/existsP; exists o31; apply/existsP; exists o30.
-  have -> : vtx o31 == vb by exact: eqxx vb.
-  have -> : vtx o30 == va by exact: eqxx va.
-  by rewrite -(fan_conn_tcliq S o31 o30); exact: hconn.
-- move=> hconn.
-  apply/existsP; exists o31; apply/existsP; exists o31.
-  have -> : vtx o31 == vb by exact: eqxx vb.
-  by rewrite -(fan_conn_tcliq S o31 o31); exact: hconn.
-- move=> hconn.
-  apply/existsP; exists o31; apply/existsP; exists o32.
-  have -> : vtx o31 == vb by exact: eqxx vb.
-  have -> : vtx o32 == vc by exact: eqxx vc.
-  by rewrite -(fan_conn_tcliq S o31 o32); exact: hconn.
-- move=> hconn.
-  apply/existsP; exists o32; apply/existsP; exists o30.
-  have -> : vtx o32 == vc by exact: eqxx vc.
-  have -> : vtx o30 == va by exact: eqxx va.
-  by rewrite -(fan_conn_tcliq S o32 o30); exact: hconn.
-- move=> hconn.
-  apply/existsP; exists o32; apply/existsP; exists o31.
-  have -> : vtx o32 == vc by exact: eqxx vc.
-  have -> : vtx o31 == vb by exact: eqxx vb.
-  by rewrite -(fan_conn_tcliq S o32 o31); exact: hconn.
-- move=> hconn.
-  apply/existsP; exists o32; apply/existsP; exists o32.
-  have -> : vtx o32 == vc by exact: eqxx vc.
-  by rewrite -(fan_conn_tcliq S o32 o32); exact: hconn.
+- by move=> hconn; exact: (hex o30 o30 hconn).
+- by move=> hconn; exact: (hex o30 o31 hconn).
+- by move=> hconn; exact: (hex o30 o32 hconn).
+- by move=> hconn; exact: (hex o31 o30 hconn).
+- by move=> hconn; exact: (hex o31 o31 hconn).
+- by move=> hconn; exact: (hex o31 o32 hconn).
+- by move=> hconn; exact: (hex o32 o30 hconn).
+- by move=> hconn; exact: (hex o32 o31 hconn).
+- by move=> hconn; exact: (hex o32 o32 hconn).
 Qed.
 
 End FanSummary.
@@ -283,8 +259,7 @@ Definition W6 : pred 'I_n82 :=
 
 (** the I-state of the j-th gadget *)
 Definition istate6 (S : {set 'I_27}) : nat :=
-  @istate n82 (fa j) (fb j) (fc j) (foff j) (fa_lt j) (fb_lt j)
-          (fc_lt j) S.
+  istate n82 (fa j) (fb j) (fc j) (foff j) (fa_lt j) (fb_lt j) (fc_lt j) S.
 
 (** Part-A summary at placement j *)
 Lemma fan_summ6 (S : {set 'I_27}) (u v : 'I_n82) :
@@ -293,7 +268,7 @@ Lemma fan_summ6 (S : {set 'I_27}) (u v : 'I_n82) :
   [exists i : 'I_3, [exists k : 'I_3,
       (vtx6 i == u) && (vtx6 k == v) && tcliq (istate6 S) i k]].
 Proof.
-exact: @fan_summ n82 (fa j) (fb j) (fc j) (foff j) (fa_lt j) (fb_lt j)
+exact: fan_summ n82 (fa j) (fb j) (fc j) (foff j) (fa_lt j) (fb_lt j)
   (fc_lt j) S u v.
 Qed.
 

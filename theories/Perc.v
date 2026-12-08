@@ -246,8 +246,7 @@ have step N : forall u0 p0, size p0 <= N ->
     have hWt : W (last (last b r0) q0) by rewrite -last_cat -dr.
     have hSc := IH (last b r0) q0 sN hq0 hz0 hWt.
     have -> : last b p1 = last (last b r0) q0 by rewrite dr last_cat.
-    exact: (@connect_trans _ _ _ _ _ hSub
-              (@connect_trans _ _ _ _ _ hSb hSc)).
+    exact: connect_trans hSub (connect_trans hSb hSc).
   have hs0' : 0 < size pfx by case: pfx hpfxE dp hq hpfx hz hcu hSu hx.
   have sq : size q < size (b :: p1).
     by rewrite dp size_cat; exact: addl_bound _ _ hs0'.
@@ -257,7 +256,7 @@ have step N : forall u0 p0, size p0 <= N ->
   have -> : last b p1 = last u0 (b :: p1) by [].
   have -> : last u0 (b :: p1) = last (last u0 pfx) q.
     by rewrite dp last_cat.
-  exact: (@connect_trans _ _ _ _ _ hSu hSc).
+  exact: connect_trans hSu hSc.
 move=> hu hv /connectP [p hp] hl.
 rewrite hl in hv *.
 exact: (step (size p) u p (leqnn (size p)) hp hu hv).
@@ -280,8 +279,7 @@ have sube : forall x y, sunion (Summ R0) R1 x y ->
   move=> a b; rewrite /sunion /= => /orP [] h; auto.
 have := connect_idempT (sunion R0 R1) u v.
 move=> hidem. rewrite -hidem.
-exact: (@connect_subT _ _ _
-          (fun a b h => connect1 (sube a b h)) _ _ hc).
+exact: (connect_subT _ _ (fun a b h => connect1 (sube a b h)) _ _ hc).
 Qed.
 
 End SummCompress.

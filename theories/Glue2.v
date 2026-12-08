@@ -425,13 +425,13 @@ apply/idP/idP.
     rewrite -(eqP hx) -(eqP hy).
     move: ht; move: (ord3E ix) (ord3E kx) => [->|[->|->]] [->|[->|->]] => ht.
     + rewrite /avtx /=. exact: connect0.
-    + discriminate ht.
-    + discriminate ht.
-    + discriminate ht.
+    + by discriminate ht.
+    + by discriminate ht.
+    + by discriminate ht.
     + rewrite /avtx /=. exact: connect0.
     + rewrite /avtx /=.
       apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
-    + discriminate ht.
+    + by discriminate ht.
     + rewrite /avtx /=.
       apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
     + rewrite /avtx /=. exact: connect0.
@@ -462,13 +462,13 @@ apply/idP/idP.
     + rewrite /avtx /=. exact: connect0.
     + rewrite /avtx /=.
       apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
-    + discriminate ht.
+    + by discriminate ht.
     + rewrite /avtx /=.
       apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
     + rewrite /avtx /=. exact: connect0.
-    + discriminate ht.
-    + discriminate ht.
-    + discriminate ht.
+    + by discriminate ht.
+    + by discriminate ht.
+    + by discriminate ht.
     + rewrite /avtx /=. exact: connect0.
   exact: (connect_subT _ _ sub i j h).
 Qed.
@@ -495,15 +495,15 @@ apply/idP/idP.
     rewrite -(eqP hx) -(eqP hy).
     move: ht; move: (ord3E ix) (ord3E kx) => [->|[->|->]] [->|[->|->]] => ht.
     + rewrite /avtx /=. exact: connect0.
-    + discriminate ht.
+    + by discriminate ht.
     + rewrite /avtx /=.
       apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
-    + discriminate ht.
+    + by discriminate ht.
     + rewrite /avtx /=. exact: connect0.
-    + discriminate ht.
+    + by discriminate ht.
     + rewrite /avtx /=.
       apply: connect1. by rewrite /R /rpair /= !eqxx ?orbT ?orTb.
-    + discriminate ht.
+    + by discriminate ht.
     + rewrite /avtx /=. exact: connect0.
   exact: (connect_subT _ _ sub i j h).
 Qed.
@@ -557,25 +557,20 @@ by exfalso; move: hi; rewrite !ltnS ltn0.
 Qed.
 
 (** the w10-lifted tcliq82 attachment test equals the keyTcliq one *)
-(** ordinal equality is value equality *)
-Lemma ord_eq_val (n : nat) (u v : 'I_n) :
-  (u == v) = ((u : nat) == (v : nat)).
-Proof. by []. Qed.
-
 (** the w10-lifted tcliq82 attachment test equals the keyTcliq one *)
 Lemma vtx6_w10 (jf : 'I_6) (ix : 'I_3) (x : 'I_10) :
   (GadgetS.vtx6 jf ix == Score.w10 x) = (kord (avtx jf ix) == x).
 Proof.
-have hv1 : (GadgetS.vtx6 jf ix : nat) = avtx jf ix.
+have hv1 : \val (GadgetS.vtx6 jf ix) = avtx jf ix.
   move: (ord3E ix) => [->|[->|->]] /=; by [].
-have hv2 : (Score.w10 x : nat) = x by [].
-have hv3 : (kord (avtx jf ix) : nat) = avtx jf ix.
+have hv2 : \val (Score.w10 x) = x by [].
+have hv3 : \val (kord (avtx jf ix)) = avtx jf ix.
   rewrite /kord.
   move: (ord3E ix) => [->|[->|->]] /=.
   - exact: (inordK (Glue.hyperedge_lt10_a jf)).
   - exact: (inordK (Glue.hyperedge_lt10_b jf)).
   - exact: (inordK (Glue.hyperedge_lt10_c jf)).
-by rewrite !ord_eq_val hv1 hv2 hv3.
+by rewrite -!val_eqE hv1 hv2 hv3.
 Qed.
 
 (** the six ordinals of 'I_6 *)

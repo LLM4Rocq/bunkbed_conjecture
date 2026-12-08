@@ -124,10 +124,8 @@ theories/
   Glue.v        6 gadget placements: masses + istate alignment
   Glue2.v       rconsist: the DP fold-code = per-copy clique code
   Main.v        assembly: bunkbed_counterexample (verbatim, proved)
-  Challenge.v   self-contained trusted spec + statement (Statement.v
-                inlined verbatim, theorem Admitted), for the judge
-  Solution.v    same spec re-declared + same theorem proved via Main
-                (kernel conversion bridge), for the judge
+  Challenge.v   the target theorem alone (Admitted), over Statement.v
+  Solution.v    same theorem proved: exact: Main.bunkbed_counterexample
 build/gen_gdata.py  historical provenance only (the retired table
                 generator; no longer part of the build)
 docs/gpz.txt    source paper / notes being mirrored (arXiv:2410.02545)
@@ -155,24 +153,26 @@ rocq-comparator check comparator-config.json --pretty
 # expected: "ok": true
 ```
 
-**The challenge is self-contained.** `Challenge.v` (≈ 200 lines,
-human-auditable in one sitting) inlines, verbatim, the *entire* trusted
-specification — every definition of `Statement.v` (`nedge`/`ngraph`,
-adjacency, `enc`, `adj_bb`/`count_bb`/`prob_bb`, `fan_edges`,
-`hyperedges`, `G82E`, `n82`, `T82`, `src`/`dst0`/`dst1`) — followed by
-the target theorem `bunkbed_counterexample` (kept `Admitted`, the
-challenge's role).  There is nothing behind an import to chase: one
-file *is* the full trusted spec (`python3 build/check_sync.py` checks
-`Challenge.v`'s definition region byte-identical to `Statement.v`'s).
-`Statement.v` stays the development's own copy of the specification
-(frozen, as ever); `Solution.v` re-declares the same definitions and
-bridges to the development's proved `Main.bunkbed_counterexample` by
-plain **kernel conversion** — the two copies of each transparent
-definition unfold to the same term, so `exact:` unifies the identically
-texted statements (see `REVIEWER.md` §7).
+**One trusted file, nothing to sync.**  Everything a challenge
+Requires from its own project is trusted input for the judge, so the
+auditor reads exactly one file: `Statement.v` (170 lines, comment
+annotations to the paper throughout) — the edge-list graph model, the
+bunkbed construction (`horiz_of`/`posts_of`/`adj_bb`/`count_bb`/
+`prob_bb`), the G_14 gadget `fan_edges`, the 82-vertex `G82E` written
+as six literal `fan_edges` calls checkable line-by-line against Figure
+3.1, two kernel-checked sanity examples (edge endpoints in range, size
+162 — each proved `by []`), and the endpoints given as explicit
+`Ordinal` proofs (a wrong index is a type error, not a clamp to 0).
+`Challenge.v` is just the imports, the target theorem and its
+`Admitted` (22 lines); `Solution.v` the same statement closed with
+`exact: Main.bunkbed_counterexample`.  `Statement.v` is the
+development's own frozen copy of the specification — there is only one
+copy, nothing is kept in sync by scripts.
 
-Note the comparator links the Rocq runtime in-process; build it against
-**rocq-core 9.3** (this development tests `.vo` compatibility of 9.3).
+Note the comparator links the Rocq runtime in-process: upstream
+targets **rocq-core 9.2** while this development's switch runs **9.3**,
+so build it against the same 9.3 switch before judging `.vo`s
+(`.vo` format is version-pinned).
 
 ## References
 

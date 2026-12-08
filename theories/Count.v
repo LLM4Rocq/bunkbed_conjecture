@@ -75,7 +75,10 @@ Definition cast_ord_set (n n' : nat) (e : n = n') (S : {set 'I_n})
 
 Arguments cast_ord_set {n n'} _ _.
 
-Lemma imset_comp (aT rT sT : finType) (f : aT -> rT) (g : rT -> sT)
+(** [imset] of a composition, collapsed form (the stdlib's
+    [finset.imset_comp] states the opposite equation; renamed here to
+    avoid the shadow) *)
+Lemma imset_comp_rev (aT rT sT : finType) (f : aT -> rT) (g : rT -> sT)
       (A : {set aT}) :
   g @: (f @: A) = (g \o f) @: A.
 Proof.
@@ -90,7 +93,7 @@ Lemma cast_ord_setK (n n' : nat) (e : n = n') :
 Proof.
 have cK : (@cast_ord _ _ (esym e)) \o (@cast_ord _ _ e) =1 fun i => i
   by move=> i; apply: (@cast_ordK _ _ e).
-by move=> S; rewrite /cast_ord_set imset_comp (eq_imset _ cK) imset_id.
+by move=> S; rewrite /cast_ord_set imset_comp_rev (eq_imset _ cK) imset_id.
 Qed.
 
 Lemma cast_ord_setKV (n n' : nat) (e : n = n') :
@@ -98,7 +101,7 @@ Lemma cast_ord_setKV (n n' : nat) (e : n = n') :
 Proof.
 have cKV : (@cast_ord _ _ e) \o (@cast_ord _ _ (esym e)) =1 fun i => i
   by move=> i; apply: (@cast_ordKV _ _ e).
-by move=> S; rewrite /cast_ord_set imset_comp (eq_imset _ cKV) imset_id.
+by move=> S; rewrite /cast_ord_set imset_comp_rev (eq_imset _ cKV) imset_id.
 Qed.
 
 Lemma card_cast (n n' : nat) (e : n = n') (P : {set 'I_n'} -> bool) :

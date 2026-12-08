@@ -13,6 +13,19 @@ From Bunkbed Require Import Statement.
 From Bunkbed Require Import Perc.
 From Bunkbed Require Import Bunkbed.
 
+(** the six hyperedges of Hollom's Figure 3.1 (moved here from
+    Statement.v: the trusted file shows [G82E] literally; this cited
+    table is only an internal construction view, consumed by [fanN]
+    below and by GadgetS.v) *)
+Definition hyperedges : seq (nat * nat * nat) :=
+  [:: (1,0,2)   (* (u_1,u_2,u_3) : transversal u_2 *)
+  ;   (1,3,4)   (* (u_2,u_4,u_5) : transversal u_2 *)
+  ;   (6,4,5)   (* (u_5,u_6,u_7) : transversal u_7 *)
+  ;   (6,3,7)   (* (u_4,u_7,u_8) : transversal u_7 *)
+  ;   (8,2,5)   (* (u_3,u_6,u_9) : transversal u_9 *)
+  ;   (8,7,9)   (* (u_8,u_9,u_10): transversal u_9 *)
+  ].
+
 (** ** Fan splitting of G82E *)
 
 (** fan j (as a nat-indexed list, matching the body of G82E) *)
@@ -35,7 +48,7 @@ Proof.
 rewrite size_G82E.
 have hk := ltn_ord k. have hj := ltn_ord j.
 have h162 : 162 = 27 * 6 by [].
-apply: (@ltn_leq_trans (27 * j.+1));
+apply: (ltn_leq_trans (n := 27 * j.+1));
   first by rewrite mulnS (addnC 27 (27 * j)) ltn_add2l.
 by rewrite h162 leq_mul2l.
 Qed.
@@ -96,7 +109,7 @@ Lemma adj_sel_fan (j : 'I_6) (S : {set 'I_27}) (x y : 'I_82) :
 Proof.
 rewrite /adj_sel /= has_enum.
 rewrite (exists_cast _ _ (size_fanE j)
-  (fun i => (i \in fset_of j S) && @edge_has n82 (nth (0,0) (fanE j) i) x y)).
+  (fun i => (i \in fset_of j S) && edge_has n82 (nth (0,0) (fanE j) i) x y)).
 rewrite -has_enum.
 apply: eq_has => k.
 rewrite inE.
@@ -149,7 +162,7 @@ Proof.
 move=> x y.
 rewrite [adj_sel n82 G82E A]/adj_sel /= has_enum.
 rewrite (fan_exists_split
-  (fun i => (i \in A) && @edge_has n82 (nth (0,0) G82E i) x y)).
+  (fun i => (i \in A) && edge_has n82 (nth (0,0) G82E i) x y)).
 rewrite (fanfoldE n82 _ x y) has_enum.
 apply: eq_existsb => j.
 rewrite adj_sel_fan has_enum.
@@ -181,7 +194,7 @@ by rewrite blift_sunion IHl.
 Qed.
 
 Definition piece (j : 'I_6) (b : bool) (Sj : {set 'I_27}) : rel 'I_164 :=
-  blift n82 b (@adj_sel n82 (fanE j) (fset_of j Sj)).
+  blift n82 b (adj_sel n82 (fanE j) (fset_of j Sj)).
 
 Definition jblist : seq ('I_6 * bool) :=
   [seq (j, b) | b <- [:: false; true], j <- jseq6].
@@ -227,19 +240,35 @@ Lemma adj_bb_decomp (S : {set 'I_(size (horiz_of G82E))}) (x y : 'I_164) :
     [rel u v : 'I_164 | has (fun p => @edge_has 164 p u v) (posts_of T82)]
     x y.
 Proof.
-rewrite (adj_bb_split n82 G82E T82 S x y).
-rewrite (adj_copy_blift n82 G82E false (copyset G82E S false) x y).
-rewrite (adj_copy_blift n82 G82E true (copyset G82E S true) x y).
-rewrite (blift_eqr n82 false _ _
-           (adj_G82E_split (copyset G82E S false)) x y).
-rewrite (blift_eqr n82 true _ _
-           (adj_G82E_split (copyset G82E S true)) x y).
-rewrite (blift_fanfold n82 false _ x y).
-rewrite (blift_fanfold n82 true _ x y).
+(* Each step below is a named intermediate equation: the rewrite  *)
+(* rules then target the explicitly stated LHS, and no step       *)
+(* depends on a positional occurrence in the goal.                *)
+have hcopy (b : bool) :
+    adj_copy n82 G82E b (copyset G82E S b) x y =
+    blift n82 b (adj_sel n82 G82E (copyset G82E S b)) x y.
+  exact: (adj_copy_blift n82 G82E b (copyset G82E S b) x y).
+have hlfan (b : bool) :
+    blift n82 b (adj_sel n82 G82E (copyset G82E S b)) x y =
+    blift n82 b (fanfold (fun j =>
+      adj_sel n82 (fanE j) (fset_of j (fan_sel (copyset G82E S b) j))))
+      x y.
+  exact: (blift_eqr n82 b _ _ (adj_G82E_split (copyset G82E S b)) x y).
+have hbfan (b : bool) :
+    blift n82 b (fanfold (fun j =>
+      adj_sel n82 (fanE j) (fset_of j (fan_sel (copyset G82E S b) j))))
+      x y =
+    fanfold (fun j => blift n82 b
+      (adj_sel n82 (fanE j) (fset_of j (fan_sel (copyset G82E S b) j))))
+      x y.
+  exact: (blift_fanfold n82 b _ x y).
 have hpf (b0 : bool) :
   fanfold (fun j => blift n82 b0
     (adj_sel n82 (fanE j) (fset_of j (fan_sel (copyset G82E S b0) j)))) =
   fanfold (fun j => piece j b0 (fan_sel (copyset G82E S b0) j)) by [].
+rewrite (adj_bb_split n82 G82E T82 S x y).
+rewrite (hcopy false) (hcopy true).
+rewrite (hlfan false) (hlfan true).
+rewrite (hbfan false) (hbfan true).
 rewrite (hpf false) (hpf true).
 rewrite -(piecesE S x y).
 by rewrite /sunion /=.

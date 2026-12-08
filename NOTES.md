@@ -236,27 +236,16 @@ Sanity import in Main.v dropped, Score.v `proto_dp.v` ghost
 references fixed, Main.v "~10^77-digit" comment corrected (98-digit
 counts), Outer.v prestn_eq note de-mirrored.
 
-### Self-contained comparator challenge
+### Self-contained comparator challenge  — SUPERSEDED, see below
 
-`theories/Challenge.v` no longer imports the spec: it *inlines*
-`Statement.v`'s entire definition region verbatim (nedge/ngraph,
-Section Graphs, enc, Section Bunkbed around adj_bb/count_bb/prob_bb,
-fan_edges, hyperedges, G82E, n82, T82, src/dst0/dst1), then the target
-`bunkbed_counterexample`, kept `Admitted`.  Why: auditability — the
-rocq-comparator's trusted side is one ~200-line file a human can read
-without chasing imports.  How: `Solution.v` re-declares the same
-verbatim definitions (under the comparator's shared `-top` these have
-the challenge's kernel names) and closes the identical statement with
-`exact: Main.bunkbed_counterexample` — plain kernel δ-conversion
-through the identical transparent bodies is the bridge (Statement.v
-stays the development's frozen copy of the spec).  Cons: the spec is
-triplicated (Statement + both harness files) and kept in sync manually
-— the header of `Challenge.v` carries a prominent "Mirrors
-theories/Statement.v verbatim; keep in sync" pointer, and
-`python3 build/check_sync.py` asserts the regions match byte for byte.
-`comparator-config.json` is unchanged (Admitted target ⇒
-`permit_challenge_axioms` default suffices; axiom policy stays
-`listed`/`[]` — the solution's side remains axiom-free).
+*(This design — an inlined verbatim copy of the spec in both
+Challenge.v and Solution.v, kept in sync by build/check_sync.py — was
+in force for one day.  An external reviewer then read the
+rocq-comparator README: everything a challenge Requires from its own
+project is trusted, so one shared spec file is the canonical layout.
+The development reverted to that layout (next section); the inline
+experiment and its kernel-conversion bridge remain documented in the
+git history (commit 3a496dd) and in ROCQ_MCP_REPORT.md.)*
 
 ## Mass migration to N-of-nat (Compute-nothing bridges)
 
@@ -288,3 +277,53 @@ unary):
 
 Result: full clean rebuild **296 s → 219 s → 129 s**.  No statement
 text changed anywhere in the trusted chain.
+
+## Challenge re-layout + trusted-spec rework (reviewer round 3)
+
+The full challenge pair was rebuilt to the reviewer's remarks:
+
+1. **One copy of the spec.**  Everything a challenge Requires from its
+   own project is trusted input for the rocq-comparator (per its
+   README's own helper-file layout), so: Challenge.v = mathcomp
+   imports + `From Bunkbed Require Import Statement.` + the target
+   theorem (Admitted; permit_challenge_axioms remains the default);
+   Solution.v = Statement + Main + one `exact:` line.  The auditor
+   reads exactly one file: **Statement.v**.  No sync scripts
+   (build/check_sync.py, build/make_selfcontained.py deleted), no
+   δ-conversion bridge between duplicate constants.
+2. **Unused definitions out of the trusted file.**  The theorem uses
+   adj_bb directly, so adj_all (its only consumer is Sanity.v's
+   checker) moved to Sanity.v, adj_sel (consumers: Bunkbed/AdjG82/
+   Gadget/GadgetS/Glue) moved to Bunkbed.v, and the entirely
+   consumer-free conn_sub/count_conn/prob_conn were deleted.
+   Statement.v ~40 lines lighter for the auditor.
+3. **Defensive trusted definitions.**
+   - src/dst0/dst1 = explicit `@Ordinal (2*n82) 0/18/19 isT`: an
+     out-of-range index is a type error, not a silent clamp to 0
+     (was `insubd ord0 …`; the proof-carrying form also made the
+     three Sanity val lemmas plain `by []`).
+   - Kernel-checked Examples in Statement.v:
+     `G82E_in_range : all (fun e => (e.1 < n82) && (e.2 < n82)) G82E`
+     and `G82E_size : size G82E = 162`, both `by []`, so the auditor
+     reads the kernel's verdict instead of doing set arithmetic.
+4. **G82E literal.**  The six `fan_edges` calls now appear inline,
+   annotated vertex-class by vertex-class against Figure 3.1 (no
+   nth/iota simulation for the reader).  The previous flatten form
+   survives as AdjG82's `G82E_flatten` bridge (`by []` — the two
+   forms evaluate to the same list); `hyperedges` itself moved to
+   AdjG82.v beside `fanN`.
+
+Result: trusted spec = one 170-line file + 22-line challenge.
+Challenge.v's header got the paper citations back; the comparator
+mechanics live in README.md.  (rocq-comparator targets rocq-core 9.2
+while the switch runs 9.3 — not yet executed against the judge.)
+
+(Also in this round: the audit-ledger "fix everything" pass —
+agg_cell restructured via `agg_cell_abs` per the reviewer's
+abstraction remark (its 37 s proof hotspot is gone; Aggregate.v
+105 s → 16 s), prestn_eq's dead premise dropped (canon_size10
+deleted), W14_eq collapsed to one literal, Count.v imset_comp renamed
+imset_comp_rev (stdlib-shadow fix), Glue2 closer/`val_eqE` swaps,
+the Part/Perc/GadgetS/Bunkbed/AdjG82/Gadget dedups — every deferred
+item in audit/TRIAGE.md closed.  Full clean rebuild: 296 s → 219 s →
+129 s → **91 s**, still axiom-free, verbatim theorem.)

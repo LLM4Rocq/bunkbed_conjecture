@@ -126,7 +126,7 @@ Lemma seq_nth_iota (k : nat) (c : seq nat) :
   size c = k -> [seq nth 0 c i | i <- iota 0 k] = c.
 Proof.
 move=> hs.
-apply: (@eq_from_nth _ 0); first by rewrite size_map size_iota hs.
+apply: (eq_from_nth (x0 := 0)); first by rewrite size_map size_iota hs.
 move=> j hj. rewrite size_map size_iota in hj.
 have hi : j < size (iota 0 k) by rewrite size_iota.
 rewrite (nth_map 0 0 (fun i : nat => nth 0 c i) hi).
@@ -172,7 +172,7 @@ have hs : size c = k'.+1 by case: hc.
 suffices e : map val [seq @inord k' (nth 0 c i) | i <- iota 0 k'.+1]
              = [seq nth 0 c i | i <- iota 0 k'.+1].
   by rewrite cpk_listS e (seq_nth_iota _ _ hs).
-apply: (@eq_from_nth _ 0); first by rewrite !size_map !size_iota.
+apply: (eq_from_nth (x0 := 0)); first by rewrite !size_map !size_iota.
 move=> j hj. rewrite !size_map !size_iota in hj.
 have hi1 : j < size [seq @inord k' (nth 0 c i) | i <- iota 0 k'.+1]
   by rewrite size_map size_iota.
@@ -468,9 +468,9 @@ Lemma canon_hmerge (c : seq nat) (ga gb gc σ : nat) :
 Proof.
 move=> hc. case: σ => [|[|[|[|σ']]]] /=.
 - by apply: canon_pmerge; apply: canon_pmerge; exact: hc.
-- by apply: canon_pmerge; exact: hc.
-- by apply: canon_pmerge; exact: hc.
-- by apply: canon_pmerge; exact: hc.
+- by exact: (canon_pmerge _ _ _ _ hc).
+- by exact: (canon_pmerge _ _ _ _ hc).
+- by exact: (canon_pmerge _ _ _ _ hc).
 - exact: hc.
 Qed.
 
@@ -522,9 +522,9 @@ Proof.
 move=> hwf hc. rewrite /wzentry /=.
 have k1 : 0 < 10 by [].
 have k2 : 10 <= 15 by [].
-have cpm1 : canon 10 (pmerge v.1 gb gc) by apply: canon_pmerge; exact: hc.
-have cpm2 : canon 10 (pmerge v.1 ga gb) by apply: canon_pmerge; exact: hc.
-have cpm3 : canon 10 (pmerge v.1 ga gc) by apply: canon_pmerge; exact: hc.
+have cpm1 : canon 10 (pmerge v.1 gb gc) by exact: (canon_pmerge _ _ _ _ hc).
+have cpm2 : canon 10 (pmerge v.1 ga gb) by exact: (canon_pmerge _ _ _ _ hc).
+have cpm3 : canon 10 (pmerge v.1 ga gc) by exact: (canon_pmerge _ _ _ _ hc).
 have cpm0 : canon 10 (pmerge (pmerge v.1 ga gb) ga gc).
   by apply: canon_pmerge; apply: canon_pmerge; exact: hc.
 have wf4 : wfT 10 (tadd acc v.1 (v.2 * massN 4)%N)
@@ -555,11 +555,11 @@ Lemma wzentry_wf (ga gb gc : nat) (acc : table) (v : seq nat * N) :
 Proof.
 move=> hwf hc.
 have cpm1 : canon 10 (pmerge v.1 gb gc)
-  by apply: canon_pmerge; exact: hc.
+  by exact: (canon_pmerge _ _ _ _ hc).
 have cpm2 : canon 10 (pmerge v.1 ga gb)
-  by apply: canon_pmerge; exact: hc.
+  by exact: (canon_pmerge _ _ _ _ hc).
 have cpm3 : canon 10 (pmerge v.1 ga gc)
-  by apply: canon_pmerge; exact: hc.
+  by exact: (canon_pmerge _ _ _ _ hc).
 have cpm0 : canon 10 (pmerge (pmerge v.1 ga gb) ga gc).
   by apply: canon_pmerge; apply: canon_pmerge; exact: hc.
 rewrite /wzentry.
@@ -1138,9 +1138,6 @@ Definition ccode (A : {set 'I_(size G82E)}) : seq nat :=
 Lemma canon_ccode (A : {set 'I_(size G82E)}) : canon 10 (ccode A).
 Proof. exact: (canon_tcode _ _ _ canon_disc10). Qed.
 
-Lemma canon_size10 (c : seq nat) : canon 10 c -> size c = 10.
-Proof. by case. Qed.
-
 (** the restrict table's vval as a sum of outer values *)
 Lemma vval_restrict (c5 : seq nat) :
   vval restrict_dp c5 =
@@ -1167,7 +1164,7 @@ move=> hc5.
 have hpr : forall A : {set 'I_(size G82E)},
   prestn (ccode A) keys5n = restrict5 (ccode A).
   by move=> A;
-     exact: (prestn_eq _ (canon_ccode A) (canon_size10 _ (canon_ccode A))).
+     exact: (prestn_eq _ (canon_ccode A)).
 have -> : [set A : {set 'I_(size G82E)} | restrict5 (ccode A) == c5]
         = [set A : {set 'I_(size G82E)} | prestn (ccode A) keys5n == c5].
   apply/setP => A. rewrite !inE. by rewrite hpr.
@@ -1490,7 +1487,7 @@ Proof. by rewrite /rcode -rconsist. Qed.
 Lemma agg_canon5 (A : {set 'I_(size G82E)}) :
   canon 5 (restrict5 (ccode A)).
 Proof.
-rewrite -(prestn_eq _ (canon_ccode A) (canon_size10 _ (canon_ccode A))).
+rewrite -(prestn_eq _ (canon_ccode A)).
 exact: canon_prestn.
 Qed.
 
@@ -1498,6 +1495,29 @@ Qed.
 Definition aggP (ib : nat)
       (A B : {set 'I_(size G82E)}) : bool :=
   scls (merge3 (combine (restrict5 (ccode A)) (restrict5 (ccode B)))) 0 ib.
+
+(** abstract form of [agg_cell]: the code maps and the pair predicate
+    are parameters, so the proof only ever sees small terms *)
+Lemma agg_cell_abs (T1 T2 : finType) (f1 : T1 -> seq nat)
+    (f2 : T2 -> seq nat) (g : seq nat -> seq nat -> bool)
+    (C1 C2 : seq nat) :
+  #|[set p : T1 * T2 |
+      (f2 p.2 == C2) && ((f1 p.1 == C1) && g (f1 p.1) (f2 p.2))]|
+  = (if g C1 C2 then #|[set A : T1 | f1 A == C1]| *
+                    #|[set B : T2 | f2 B == C2]| else 0).
+Proof.
+case hsc: (g C1 C2).
+- rewrite -cardsX. apply: eq_card => [[A B]] /=.
+  rewrite !inE.
+  case h1: (f1 A == C1); case h2: (f2 B == C2) => //=.
+  by rewrite (eqP h1) (eqP h2) hsc.
+- apply/eqP. rewrite cards_eq0. apply/eqP. apply/setP => [[A B]] /=.
+  rewrite !inE.
+  case h1: (f1 A == C1); case h2: (f2 B == C2) => //=.
+  by rewrite (eqP h1) (eqP h2) hsc.
+Qed.
+
+Arguments agg_cell_abs {T1 T2} f1 f2 g C1 C2.
 
 (** card of a fixed pair of code classes *)
 Lemma agg_cell (ib : nat) (C1 C2 : seq nat) :
@@ -1508,17 +1528,10 @@ Lemma agg_cell (ib : nat) (C1 C2 : seq nat) :
      then #|[set A | restrict5 (ccode A) == C1]| *
           #|[set A | restrict5 (ccode A) == C2]| else 0).
 Proof.
-case hsc: (scls (merge3 (combine C1 C2)) 0 ib).
-- rewrite -cardsX. apply: eq_card => [[A B]] /=.
-  rewrite !inE.
-  case h1: (restrict5 (ccode A) == C1);
-    case h2: (restrict5 (ccode B) == C2) => //=.
-  by rewrite /aggP (eqP h1) (eqP h2) hsc.
-- apply/eqP. rewrite cards_eq0. apply/eqP. apply/setP => [[A B]] /=.
-  rewrite !inE.
-  case h1: (restrict5 (ccode A) == C1);
-    case h2: (restrict5 (ccode B) == C2) => //=.
-  by rewrite /aggP (eqP h1) (eqP h2) hsc.
+rewrite /aggP.
+exact: (agg_cell_abs (fun A => restrict5 (ccode A))
+                     (fun B => restrict5 (ccode B))
+                     (fun cA cB => scls (merge3 (combine cA cB)) 0 ib)).
 Qed.
 
 (** card of one fibered outer class, summed over inner classes *)
