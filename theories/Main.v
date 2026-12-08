@@ -15,10 +15,14 @@
     The strict inequality is `num_same < num_cross`
     (Gdata.check_diff, diff_pos). *)
 
-From mathcomp Require Import boot ssralg ssrnum rat.
+From mathcomp Require Import boot finset fintype path ssralg ssrnum rat.
 From Bunkbed Require Import Statement.
 From Bunkbed Require Import Sanity.
 From Bunkbed Require Import Gdata.
+From Bunkbed Require Import GadgetS.
+From Bunkbed Require Import Glue.
+From Bunkbed Require Import Glue2.
+From Bunkbed Require Import Aggregate.
 
 Require Import NArith.
 
@@ -105,16 +109,64 @@ End Aggregate.
 
 (** ** Closing the counterexample
 
-    Once Aggregate.v lands, the final assembly is:
+    Aggregate.v's four hypotheses are instantiated by the gadget
+    placement data (Glue.v's [pistate] masses, via
+    [Glue.istate_align]) and Glue2.v's [rconsist]. *)
 
-    From Bunkbed Require Import Aggregate.
+(** the gadget istate is 5-valued *)
+Lemma inst_istate_lt5 (j : 'I_6) (S : {set 'I_27}) :
+  GadgetS.istate6 j S < 5.
+Proof.
+exact: (GadgetS.istate_range n82 (GadgetS.fa j) (GadgetS.fb j)
+          (GadgetS.fc j) (GadgetS.foff j)
+          (GadgetS.fa_lt j) (GadgetS.fb_lt j) (GadgetS.fc_lt j) S).
+Qed.
 
-    Theorem bunkbed_final :
-      (prob_bb n82 G82E T82 src dst0 < prob_bb n82 G82E T82 src dst1)%R.
-    Proof.
-    exact: (bunkbed_main Aggregate.agg_dst0 Aggregate.agg_dst1).
-    Qed.
+(** the five masses match the G14 dynamic program *)
+Lemma inst_fan_mass (j : 'I_6) (s : nat) : s < 5 ->
+  #| [set S : {set 'I_27} | GadgetS.istate6 j S == s] | =
+  nth 0 Aggregate.gnmass s.
+Proof.
+move=> hs; move: hs.
+case: s => [|[|[|[|[|s']]]]] hs //=.
+- have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 0] |
+          = #| [set S : {set 'I_27} | Glue.pistate j S == 0] |.
+    apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
+  rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
+  exact: (Glue.gl_mass0 j).
+- have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 1] |
+          = #| [set S : {set 'I_27} | Glue.pistate j S == 1] |.
+    apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
+  rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
+  exact: (Glue.gl_mass1 j).
+- have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 2] |
+          = #| [set S : {set 'I_27} | Glue.pistate j S == 2] |.
+    apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
+  rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
+  exact: (Glue.gl_mass2 j).
+- have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 3] |
+          = #| [set S : {set 'I_27} | Glue.pistate j S == 3] |.
+    apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
+  rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
+  exact: (Glue.gl_mass3 j).
+- have hA : #| [set S : {set 'I_27} | GadgetS.istate6 j S == 4] |
+          = #| [set S : {set 'I_27} | Glue.pistate j S == 4] |.
+    apply: eq_card => S. rewrite !inE. by rewrite Glue.istate_align.
+  rewrite hA -(Gadget.card_pred_set _) -(card_sig _).
+  exact: (Glue.gl_mass4 j).
+Qed.
 
-    then Statement.v's [bunkbed_counterexample] is closed by
-    `exact: bunkbed_final.` and the whole project re-audited with
-    Print Assumptions (target: "Closed under the global context"). *)
+(** The counterexample to the bunkbed conjecture (Remark 4.2 of
+    Gladkov--Pak--Zimin, arXiv:2410.02545): the 82-vertex graph G82E
+    with terminals T82 = [1; 6; 8] violates the bunkbed inequality at
+    p = 1/2.  Verbatim statement of Statement.v's
+    [bunkbed_counterexample]. *)
+Theorem bunkbed_counterexample :
+  (prob_bb n82 G82E T82 src dst0 < prob_bb n82 G82E T82 src dst1)%R.
+Proof.
+exact: (Main.bunkbed_main
+        (Aggregate.agg_dst0 GadgetS.istate6 inst_istate_lt5
+           inst_fan_mass Glue2.rconsist)
+        (Aggregate.agg_dst1 GadgetS.istate6 inst_istate_lt5
+           inst_fan_mass Glue2.rconsist)).
+Qed.
